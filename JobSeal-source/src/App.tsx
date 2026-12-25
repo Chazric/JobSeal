@@ -1,0 +1,69 @@
+import { AppProvider, useApp, type TabName } from './ui/store';
+import { Icon, type IconName } from './ui/kit';
+import type { StrKey } from './core/i18n';
+import { Home } from './screens/Home';
+import { Jobs } from './screens/Jobs';
+import { JobDetail } from './screens/JobDetail';
+import { RecordJob } from './screens/RecordJob';
+import { Reports } from './screens/Reports';
+import { Tools } from './screens/Tools';
+import { Customers } from './screens/Customers';
+import { SettingsScreen } from './screens/SettingsScreen';
+
+const TABS: { name: TabName; icon: IconName; label: StrKey }[] = [
+  { name: 'home', icon: 'home', label: 'nav_home' },
+  { name: 'jobs', icon: 'list', label: 'nav_jobs' },
+  { name: 'reports', icon: 'file', label: 'nav_reports' },
+  { name: 'tools', icon: 'calc', label: 'nav_tools' },
+  { name: 'customers', icon: 'users', label: 'nav_customers' },
+];
+
+function Shell() {
+  const { route, tab, switchTab, t, ready, toastMsg } = useApp();
+  if (!ready) return null;
+  let screen;
+  switch (route.name) {
+    case 'record': screen = <RecordJob key={route.jobId} jobId={route.jobId} />; break;
+    case 'job': screen = <JobDetail key={route.jobId} jobId={route.jobId} />; break;
+    case 'jobs': screen = <Jobs />; break;
+    case 'reports': screen = <Reports />; break;
+    case 'tools': screen = <Tools />; break;
+    case 'customers': screen = <Customers />; break;
+    case 'settings': screen = <SettingsScreen />; break;
+    default: screen = <Home />;
+  }
+  return (
+    <div className="flex h-full flex-col bg-slate-100 dark:bg-navy-950">
+      <div className="flex-1 overflow-y-auto">{screen}</div>
+      {toastMsg && (
+        <div role="status" className={`fixed inset-x-4 bottom-24 z-50 rounded-2xl p-4 text-center font-semibold text-white shadow-xl ${toastMsg.kind === 'err' ? 'bg-red-600' : 'bg-emerald-600'}`}>
+          {toastMsg.msg}
+        </div>
+      )}
+      <nav className="safe-bottom border-t border-slate-200 bg-white dark:border-navy-800 dark:bg-navy-900">
+        <div className="grid grid-cols-5">
+          {TABS.map((x) => (
+            <button
+              key={x.name}
+              type="button"
+              onClick={() => switchTab(x.name)}
+              aria-current={tab === x.name ? 'page' : undefined}
+              className={`flex min-h-[64px] flex-col items-center justify-center gap-1 text-[11px] font-semibold ${tab === x.name ? 'text-brand dark:text-brand-light' : 'text-slate-500 dark:text-slate-400'}`}
+            >
+              <Icon name={x.icon} className="h-6 w-6" />
+              <span className="truncate px-1">{t(x.label)}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AppProvider>
+      <Shell />
+    </AppProvider>
+  );
+}
