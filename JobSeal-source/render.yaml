@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: jobseal-billing
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: node src/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: LICENSE_SECRET
+        generateValue: true
+      - key: PUBLIC_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: https://localhost,capacitor://localhost
+  - type: web
+    name: jobseal-legal
+    runtime: static
+    rootDir: legal-site
+    buildCommand: echo "static pages"
+    staticPublishPath: .

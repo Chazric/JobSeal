@@ -1,0 +1,110 @@
+import { Capacitor } from '@capacitor/core';
+import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
+import { Geolocation } from '@capacitor/geolocation';
+import type { GpsFix, GpsStatus } from '../core/types';
+
+export const isNative = () => Capacitor.isNativePlatform();
+
+export interface RawImage {
+  bytes: ArrayBuffer;
+  mime: string;
+  fileName: string;
+}
+
+export class MediaError extends Error {}
+
+/** Opens the native camera. Returns null when the user cancels. */
+export async function captureNative(): Promise<RawImage | null> {
+  try {
+    const perm = await Camera.checkPermissions();
+    if (perm.camera === 'denied') throw new MediaError('camera_denied');
+    if (perm.camera !== 'granted') {
+      const req = await Camera.requestPermissions({ permissions: ['camera'] });
+      if (req.camera === 'denied') throw new MediaError('camera_denied');
+    }
+    const photo = await Camera.getPhoto({
+      source: CameraSource.Camera,
+      resultType: CameraResultType.Uri,
+      quality: 92,
+      correctOrientation: true,
+      saveToGallery: false,
+    });
+    if (!photo.webPath) return null;
+    const res = await fetch(photo.webPath);
+    const bytes = await res.arrayBuffer();
+    const fmt = photo.format || 'jpeg';
+    return { bytes, mime: `image/${fmt === 'jpg' ? 'jpeg' : fmt}`, fileName: `camera_${Date.now()}.${fmt}` };
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? e);
+    if (e instanceof MediaError) throw e;
+    if (/cancel/i.test(msg)) return null;
+    if (/denied|permission/i.test(msg)) throw new MediaError('camera_denied');
+    throw e;
+  }
+}
+
+export async function readFile(file: File): Promise<RawImage> {
+  return { bytes: await file.arrayBuffer(), mime: file.type || 'image/jpeg', fileName: file.name || 'import.jpg' };
+}
+
+export async function getGps(): Promise<{ gps: GpsFix | null; status: GpsStatus }> {
+  try {
+    if (isNative()) {
+      let perm = await Geolocation.checkPermissions();
+      if (perm.location !== 'granted') perm = await Geolocation.requestPermissions({ permissions: ['location'] });
+      if (perm.location === 'denied') return { gps: null, status: 'denied' };
+    }
+    const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }).catch((e) => {
+      if ((e as { code?: number })?.code === 1) throw e;
+      return Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 });
+    });
+    return {
+      gps: { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracyM: pos.coords.accuracy, fixAt: pos.timestamp },
+      status: 'ok',
+    };
+  } catch (e) {
+    const err = e as { code?: number; message?: string };
+    if (err?.code === 1 || /denied|permission/i.test(err?.message ?? '')) return { gps: null, status: 'denied' };
+    return { gps: null, status: 'unavailable' };
+  }
+}
+
+async function decode(blob: Blob): Promise<{ src: CanvasImageSource; w: number; h: number; close: () => void }> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+      return { src: bmp, w: bmp.width, h: bmp.height, close: () => bmp.close() };
+    } catch {
+      /* fall back to <img> */
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return { src: img, w: img.naturalWidth, h: img.naturalHeight, close: () => URL.revokeObjectURL(url) };
+}
+
+/** Creates an orientation-corrected JPEG preview (max 1600 px) for display and reports. */
+export async function makePreview(raw: RawImage, maxSide = 1600) {
+  const img = await decode(new Blob([raw.bytes], { type: raw.mime }));
+  try {
+    const scale = Math.min(1, maxSide / Math.max(img.w, img.h));
+    const w = Math.max(1, Math.round(img.w * scale));
+    const h = Math.max(1, Math.round(img.h * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas unavailable');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img.src, 0, 0, w, h);
+    const blob = await new Promise<Blob>((res, rej) =>
+      canvas.toBlob((b) => (b ? res(b) : rej(new Error('encode failed'))), 'image/jpeg', 0.82),
+    );
+    return { preview: await blob.arrayBuffer(), width: img.w, height: img.h };
+  } finally {
+    img.close();
+  }
+}

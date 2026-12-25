@@ -1,0 +1,21 @@
+{
+  "name": "jobseal-billing",
+  "version": "1.0.0",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js",
+    "setup-stripe": "node scripts/setup-stripe.js",
+    "dev-mock": "node scripts/dev-mock.js"
+  },
+  "license": "UNLICENSED",
+  "description": "JobSeal Pro billing server (Stripe Checkout + entitlement)",
+  "dependencies": {
+    "express": "^4.22.3",
+    "stripe": "^17.7.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  }
+}
