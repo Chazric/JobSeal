@@ -1,0 +1,254 @@
+name: Build & Upload JobSeal iOS to App Store Connect
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ios-testflight:
+    runs-on: macos-15-intel
+    steps:
+      - name: Select Xcode 26+
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XCODE_LATEST=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$XCODE_LATEST" ]; then
+            sudo xcode-select -s "$XCODE_LATEST/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks | grep iphoneos || true
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies, build web assets & sync Capacitor iOS
+        working-directory: JobSeal-source
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+
+      - name: Install CocoaPods
+        working-directory: JobSeal-source/ios/App
+        run: |
+          pod install --repo-update
+
+      - name: Prepare App Store Connect API Key & Ephemeral Distribution Signing
+        id: sign
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc" "$HOME/.appstoreconnect/private_keys"
+          printf "%s" "$ASC_PRIVATE_KEY" | sed 's/\\n/\n/g' > "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          if ! grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"; then
+            printf "%s" "$ASC_PRIVATE_KEY" | base64 --decode > "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          fi
+          cp "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+
+          openssl genrsa -out "$RUNNER_TEMP/asc/dist.key" 2048
+          openssl req -new -key "$RUNNER_TEMP/asc/dist.key" -out "$RUNNER_TEMP/asc/dist.csr" -subj "/CN=JobSeal CI Distribution/O=Red Reishi LLC/C=US"
+
+          node - <<'NODE'
+          const fs = require("fs");
+          const crypto = require("crypto");
+          const tmp = process.env.RUNNER_TEMP + "/asc";
+          const key = fs.readFileSync(`${tmp}/AuthKey_${process.env.ASC_KEY_ID}.p8`, "utf8");
+          const b64u = (x) => Buffer.from(x).toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+          const now = Math.floor(Date.now() / 1000);
+          const si = b64u(JSON.stringify({ alg: "ES256", kid: process.env.ASC_KEY_ID, typ: "JWT" })) + "." +
+                     b64u(JSON.stringify({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 900, aud: "appstoreconnect-v1" }));
+          const token = si + "." + b64u(crypto.sign("sha256", Buffer.from(si), { key, dsaEncoding: "ieee-p1363" }));
+          const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+
+          (async () => {
+            const csr = fs.readFileSync(`${tmp}/dist.csr`, "utf8")
+              .replace(/-----BEGIN CERTIFICATE REQUEST-----/g, "")
+              .replace(/-----END CERTIFICATE REQUEST-----/g, "")
+              .replace(/\s+/g, "");
+
+            const certRes = await fetch("https://api.appstoreconnect.apple.com/v1/certificates", {
+              method: "POST",
+              headers,
+              body: JSON.stringify({
+                data: {
+                  type: "certificates",
+                  attributes: { certificateType: "IOS_DISTRIBUTION", csrContent: csr }
+                }
+              })
+            }).then(r => r.json());
+            if (!certRes.data) throw new Error("Cert create failed: " + JSON.stringify(certRes));
+            const certId = certRes.data.id;
+            fs.writeFileSync(`${tmp}/dist.cer`, Buffer.from(certRes.data.attributes.certificateContent, "base64"));
+            fs.writeFileSync(`${tmp}/cert_id.txt`, certId);
+            console.log("Created ephemeral IOS_DISTRIBUTION cert:", certId);
+
+            const bidRes = await fetch("https://api.appstoreconnect.apple.com/v1/bundleIds?filter[identifier]=com.redreishi.jobseal", { headers }).then(r => r.json());
+            const bundleIdResource = bidRes.data[0].id;
+
+            const profName = `JobSeal AppStore CI ${Date.now()}`;
+            const profRes = await fetch("https://api.appstoreconnect.apple.com/v1/profiles", {
+              method: "POST",
+              headers,
+              body: JSON.stringify({
+                data: {
+                  type: "profiles",
+                  attributes: { name: profName, profileType: "IOS_APP_STORE" },
+                  relationships: {
+                    bundleId: { data: { type: "bundleIds", id: bundleIdResource } },
+                    certificates: { data: [{ type: "certificates", id: certId }] }
+                  }
+                }
+              })
+            }).then(r => r.json());
+            if (!profRes.data) throw new Error("Profile create failed: " + JSON.stringify(profRes));
+            const profId = profRes.data.id;
+            const profUuid = profRes.data.attributes.uuid;
+            fs.writeFileSync(`${tmp}/profile.mobileprovision`, Buffer.from(profRes.data.attributes.profileContent, "base64"));
+            fs.writeFileSync(`${tmp}/profile_id.txt`, profId);
+            fs.writeFileSync(`${tmp}/profile_name.txt`, profName);
+            fs.writeFileSync(`${tmp}/profile_uuid.txt`, profUuid);
+            console.log("Created IOS_APP_STORE profile:", profId, profName);
+          })().catch(e => { console.error(e); process.exit(1); });
+          NODE
+
+          openssl x509 -inform DER -in "$RUNNER_TEMP/asc/dist.cer" -out "$RUNNER_TEMP/asc/dist.pem"
+          if openssl pkcs12 -help 2>&1 | grep -q -- "-legacy"; then
+            openssl pkcs12 -export -legacy -out "$RUNNER_TEMP/asc/dist.p12" -inkey "$RUNNER_TEMP/asc/dist.key" -in "$RUNNER_TEMP/asc/dist.pem" -passout pass:ci-temp-pass
+          else
+            openssl pkcs12 -export -out "$RUNNER_TEMP/asc/dist.p12" -inkey "$RUNNER_TEMP/asc/dist.key" -in "$RUNNER_TEMP/asc/dist.pem" -passout pass:ci-temp-pass
+          fi
+
+          KEYCHAIN="$RUNNER_TEMP/asc/build.keychain-db"
+          security create-keychain -p ci-temp-pass "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p ci-temp-pass "$KEYCHAIN"
+          security import "$RUNNER_TEMP/asc/dist.p12" -P ci-temp-pass -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security list-keychain -d user -s "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k ci-temp-pass "$KEYCHAIN"
+
+          PROF_UUID=$(cat "$RUNNER_TEMP/asc/profile_uuid.txt")
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          cp "$RUNNER_TEMP/asc/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROF_UUID}.mobileprovision"
+          cp "$RUNNER_TEMP/asc/profile.mobileprovision" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/${PROF_UUID}.mobileprovision"
+
+          echo "profile_name=$(cat "$RUNNER_TEMP/asc/profile_name.txt")" >> "$GITHUB_OUTPUT"
+          echo "profile_uuid=$PROF_UUID" >> "$GITHUB_OUTPUT"
+
+      - name: Set version & build number
+        run: |
+          cd JobSeal-source/ios/App
+          BUILD_NUM=$((GITHUB_RUN_NUMBER + 5))
+          xcrun agvtool new-marketing-version 1.5.0
+          xcrun agvtool new-version -all "${BUILD_NUM}"
+          echo "JobSeal version 1.5.0 build ${BUILD_NUM}"
+
+      - name: Archive & Export Signed JobSeal IPA
+        run: |
+          export PROFILE_NAME="${{ steps.sign.outputs.profile_name }}"
+          node -e '
+            const fs = require("fs");
+            const p = "JobSeal-source/ios/App/App.xcodeproj/project.pbxproj";
+            const profile = process.env.PROFILE_NAME;
+            if (!profile) throw new Error("PROFILE_NAME missing");
+            let s = fs.readFileSync(p, "utf8");
+            const marker = "504EC3181FED79650016851F /* Release */ = {";
+            const idx = s.indexOf(marker);
+            if (idx === -1) throw new Error("Release config block not found");
+            const before = s.slice(0, idx);
+            const after = s.slice(idx).replace(
+              "CODE_SIGN_STYLE = Automatic;",
+              `CODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_IDENTITY = "iPhone Distribution";\n\t\t\t\tDEVELOPMENT_TEAM = GA4T9FRBHP;\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "${profile}";`
+            );
+            fs.writeFileSync(p, before + after);
+          '
+
+          xcodebuild \
+            -workspace JobSeal-source/ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/JobSeal.xcarchive" \
+            archive
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>GA4T9FRBHP</string>
+            <key>signingCertificate</key>
+            <string>iPhone Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>com.redreishi.jobseal</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
+            <key>stripSwiftSymbols</key>
+            <true/>
+            <key>uploadSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/JobSeal.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export"
+
+          ls -lh "$RUNNER_TEMP/export"
+
+      - name: Upload JobSeal IPA to App Store Connect / TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          IPA_PATH=$(ls "$RUNNER_TEMP/export"/*.ipa | head -n 1)
+          echo "Uploading $IPA_PATH to App Store Connect..."
+          xcrun altool --upload-app \
+            -f "$IPA_PATH" \
+            -t ios \
+            --apiKey "$ASC_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID" \
+            --verbose
+
+      - name: Clean up ephemeral CI certificate & profile
+        if: always()
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          node - <<'NODE'
+          const fs = require("fs");
+          const crypto = require("crypto");
+          const tmp = process.env.RUNNER_TEMP + "/asc";
+          if (!fs.existsSync(`${tmp}/cert_id.txt`)) process.exit(0);
+          const key = fs.readFileSync(`${tmp}/AuthKey_${process.env.ASC_KEY_ID}.p8`, "utf8");
+          const b64u = (x) => Buffer.from(x).toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+          const now = Math.floor(Date.now() / 1000);
+          const si = b64u(JSON.stringify({ alg: "ES256", kid: process.env.ASC_KEY_ID, typ: "JWT" })) + "." +
+                     b64u(JSON.stringify({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 900, aud: "appstoreconnect-v1" }));
+          const token = si + "." + b64u(crypto.sign("sha256", Buffer.from(si), { key, dsaEncoding: "ieee-p1363" }));
+          const headers = { Authorization: "Bearer " + token };
+          (async () => {
+            if (fs.existsSync(`${tmp}/profile_id.txt`)) {
+              const pid = fs.readFileSync(`${tmp}/profile_id.txt`, "utf8").trim();
+              await fetch(`https://api.appstoreconnect.apple.com/v1/profiles/${pid}`, { method: "DELETE", headers });
+              console.log("Deleted ephemeral profile:", pid);
+            }
+            const cid = fs.readFileSync(`${tmp}/cert_id.txt`, "utf8").trim();
+            await fetch(`https://api.appstoreconnect.apple.com/v1/certificates/${cid}`, { method: "DELETE", headers });
+            console.log("Revoked ephemeral cert:", cid);
+          })().catch(() => {});
+          NODE
