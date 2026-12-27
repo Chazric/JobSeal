@@ -34,6 +34,7 @@ export const STRINGS = {
   video_recorded: ['Recorded in JobSeal', 'Filmée dans JobSeal', 'Grabado en JobSeal'],
   video_uploaded: ['Uploaded from phone', 'Importée du téléphone', 'Subido del teléfono'],
   video_saved: ['Video saved on this phone', 'Vidéo enregistrée sur cet appareil', 'Video guardado en este teléfono'],
+  video_kept_in_photos: ['JobSeal could not save this video, so it was put in your Photos. Use Upload to add it.', 'JobSeal n’a pas pu enregistrer cette vidéo. Elle est dans Photos : utilisez Importer pour l’ajouter.', 'JobSeal no pudo guardar este video y lo dejó en Fotos. Use Subir para agregarlo.'],
   video_too_large: ['This video is over 200 MB. Trim it in Photos, then upload it again.', 'Cette vidéo dépasse 200 Mo. Raccourcissez-la dans Photos, puis réessayez.', 'Este video supera los 200 MB. Recórtelo en Fotos y vuelva a subirlo.'],
   confirm_delete_video: ['Delete this video? The deletion is recorded in the job history.', 'Supprimer cette vidéo ? La suppression est inscrite dans l’historique.', '¿Eliminar este video? La eliminación queda en el historial.'],
   send_video: ['Send video', 'Envoyer la vidéo', 'Enviar video'],

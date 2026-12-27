@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Geolocation } from '@capacitor/geolocation';
 import type { GpsFix, GpsStatus } from '../core/types';
@@ -129,4 +129,38 @@ export async function readVideo(file: File): Promise<RawImage & { durationSec: n
   });
   URL.revokeObjectURL(url);
   return { bytes: await file.arrayBuffer(), mime: file.type || 'video/mp4', fileName: file.name || `video_${Date.now()}.mp4`, durationSec };
+}
+
+interface JobSealVideoPlugin {
+  record(): Promise<{ cancelled?: boolean; webPath?: string; format?: string }>;
+  finish(o: { keepInPhotos: boolean }): Promise<{ kept: boolean }>;
+}
+
+const NativeVideo = registerPlugin<JobSealVideoPlugin>('JobSealVideo');
+
+export const hasNativeVideo = () => Capacitor.getPlatform() === 'ios';
+
+/**
+ * Records HD video on iPhone and hands it to `save`. If `save` fails, the recording goes to Photos so it is not lost.
+ * Resolves to 'kept' in that case.
+ */
+export async function recordVideoNative(save: (file: File) => Promise<boolean>): Promise<'saved' | 'cancelled' | 'kept' | 'failed'> {
+  let clip: Awaited<ReturnType<JobSealVideoPlugin['record']>>;
+  try {
+    clip = await NativeVideo.record();
+  } catch (e) {
+    if ((e as { code?: string }).code === 'camera_denied') throw new MediaError('camera_denied');
+    throw e;
+  }
+  if (clip.cancelled || !clip.webPath) return 'cancelled';
+  let saved = false;
+  try {
+    const blob = await (await fetch(clip.webPath)).blob();
+    const mime = clip.format === 'mp4' ? 'video/mp4' : 'video/quicktime';
+    saved = await save(new File([blob], `video_${Date.now()}.${clip.format ?? 'mov'}`, { type: mime }));
+  } catch {
+    saved = false;
+  }
+  const { kept } = await NativeVideo.finish({ keepInPhotos: !saved });
+  return saved ? 'saved' : kept ? 'kept' : 'failed';
 }

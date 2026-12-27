@@ -14,7 +14,7 @@ import {
   saveVoiceNote,
   updateJob,
 } from '../data/repo';
-import { captureNative, getGps, isNative, makePreview, MediaError, readFile, readVideo } from '../data/media';
+import { captureNative, getGps, hasNativeVideo, isNative, makePreview, MediaError, readFile, readVideo, recordVideoNative } from '../data/media';
 import { buildReportPdf } from '../data/report';
 import { copyText, shareFile } from '../data/share';
 import { SYNC_ENABLED } from '../data/sync';
@@ -193,8 +193,8 @@ export function RecordJob({ jobId }: { jobId: string }) {
     }
   };
 
-  const onVideoFilePicked = async (file: File | undefined, source: 'camera' | 'import') => {
-    if (!file) return;
+  const onVideoFilePicked = async (file: File | undefined, source: 'camera' | 'import'): Promise<boolean> => {
+    if (!file) return false;
     setBusy(true);
     try {
       const gpsP = source === 'camera' ? getGps() : Promise.resolve({ gps: null, status: 'unavailable' as const });
@@ -202,8 +202,27 @@ export function RecordJob({ jobId }: { jobId: string }) {
       const { gps, status } = await gpsP;
       await addVideo({ jobId: job.id, source, fileName, mime, original: bytes, durationSec, gps, gpsStatus: status });
       toast('Video saved on this phone. Next, confirm Send Info.');
+      return true;
     } catch (e) {
       toast(e instanceof MediaError ? t('video_too_large') : `Video error: ${(e as Error).message}`, 'err');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const recordVideo = async () => {
+    if (!hasNativeVideo()) {
+      videoInputRef.current?.click();
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await recordVideoNative((file) => onVideoFilePicked(file, 'camera'));
+      if (result === 'kept') toast(t('video_kept_in_photos'), 'err');
+      if (result === 'failed') toast(t('err_generic'), 'err');
+    } catch (e) {
+      toast(e instanceof MediaError ? t('camera_denied') : `${t('err_generic')}: ${(e as Error).message}`, 'err');
     } finally {
       setBusy(false);
     }
@@ -473,7 +492,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
                 <p className="text-sm text-slate-600 dark:text-slate-300">
                   Record a walkthrough proof video on-site. Immediately after recording, Step 2 captures the exact recipient and destination where this proof is being sent.
                 </p>
-                <Button variant="primary" size="lg" block icon="video" disabled={busy} onClick={() => videoInputRef.current?.click()}>
+                <Button variant="primary" size="lg" block icon="video" disabled={busy} onClick={() => void recordVideo()}>
                   {videos.length > 0 ? 'Record Another Proof Video' : 'Record Proof Video'}
                 </Button>
                 <Button size="lg" block icon="video" disabled={busy} onClick={() => videoUploadRef.current?.click()}>

@@ -7,7 +7,7 @@ import { fmtBytes, fmtDateTime, fmtGps, fmtTzOffset, shortHash } from '../core/f
 import { sha256 } from '../core/hash';
 import type { StrKey } from '../core/i18n';
 import { addPhoto, addVideo, deleteJob, deletePhoto, deleteVideo, historyHead, saveCustomer, saveReport, setPhotoCaption, updateJob, verifyJob, type VerifyResult } from '../data/repo';
-import { captureNative, getGps, isNative, makePreview, MediaError, readFile, readVideo, type RawImage } from '../data/media';
+import { captureNative, getGps, hasNativeVideo, isNative, makePreview, MediaError, readFile, readVideo, recordVideoNative, type RawImage } from '../data/media';
 import { buildReportPdf } from '../data/report';
 import { noteReportGenerated, reportsUsedThisMonth } from '../data/billing';
 import { canGenerateReport } from '../core/plan';
@@ -109,8 +109,8 @@ export function JobDetail({ jobId }: { jobId: string }) {
     }
   };
 
-  const onVideo = async (file: File | undefined, source: 'camera' | 'import') => {
-    if (!file) return;
+  const onVideo = async (file: File | undefined, source: 'camera' | 'import'): Promise<boolean> => {
+    if (!file) return false;
     setBusy('video');
     try {
       // An uploaded video may have been filmed anywhere, so it never gets the phone's current location.
@@ -119,8 +119,27 @@ export function JobDetail({ jobId }: { jobId: string }) {
       const { gps, status } = await gpsP;
       await addVideo({ jobId: job.id, source, fileName, mime, original: bytes, durationSec, gps, gpsStatus: status });
       toast(t('video_saved'));
+      return true;
     } catch (e) {
       toast(e instanceof MediaError ? t('video_too_large') : `${t('err_generic')}: ${(e as Error).message}`, 'err');
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const recordVideo = async () => {
+    if (!hasNativeVideo()) {
+      videoCamInput.current?.click();
+      return;
+    }
+    setBusy('video');
+    try {
+      const result = await recordVideoNative((file) => onVideo(file, 'camera'));
+      if (result === 'kept') toast(t('video_kept_in_photos'), 'err');
+      if (result === 'failed') toast(t('err_generic'), 'err');
+    } catch (e) {
+      toast(e instanceof MediaError ? t('camera_denied') : `${t('err_generic')}: ${(e as Error).message}`, 'err');
     } finally {
       setBusy(null);
     }
@@ -214,7 +233,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
             <Button size="xl" icon="image" onClick={() => fileInput.current?.click()} disabled={!!busy} className="!text-base flex-col !gap-1" data-testid="import-photo">
               {t('import_photo')}
             </Button>
-            <Button variant="primary" size="xl" icon="video" className="col-span-2" onClick={() => videoCamInput.current?.click()} disabled={!!busy} data-testid="record-video">
+            <Button variant="primary" size="xl" icon="video" className="col-span-2" onClick={() => void recordVideo()} disabled={!!busy} data-testid="record-video">
               {busy === 'video' ? t('working') : t('record_video')}
             </Button>
             <Button size="xl" icon="video" onClick={() => videoFileInput.current?.click()} disabled={!!busy} className="!text-base flex-col !gap-1" data-testid="upload-video">
