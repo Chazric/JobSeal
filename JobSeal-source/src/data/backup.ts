@@ -3,7 +3,7 @@ import { correctFalseReceipts } from './sync';
 import { fromBase64, toBase64 } from './share';
 
 const FORMAT = 'jobseal-backup';
-const BINARY: Record<string, string[]> = { photoData: ['original', 'preview'], reportData: ['pdf'] };
+const BINARY: Record<string, string[]> = { photoData: ['original', 'preview'], reportData: ['pdf'], videoData: ['original'], voiceData: ['audio'] };
 
 export async function exportBackup(): Promise<ArrayBuffer> {
   const tables: Record<string, unknown[]> = {};
@@ -31,9 +31,10 @@ export async function importBackup(data: ArrayBuffer): Promise<number> {
       const rows = (parsed.tables[name] ?? []) as Record<string, unknown>[];
       if (!Array.isArray(rows)) continue;
       const bin = BINARY[name] ?? [];
-      const restored = rows.map((r) => {
+      // Older backups left out video and voice files; never overwrite a good copy with an empty one.
+      const restored = rows.filter((r) => bin.every((f) => typeof r[f] === 'string')).map((r) => {
         const copy = { ...r };
-        for (const f of bin) copy[f] = fromBase64(String(r[f] ?? ''));
+        for (const f of bin) copy[f] = fromBase64(r[f] as string);
         return copy;
       });
       if (name === 'audit') {

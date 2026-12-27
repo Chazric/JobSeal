@@ -207,6 +207,7 @@ export async function setPhotoCaption(photo: PhotoMeta, caption: string) {
 
 export interface NewVideo {
   jobId: string;
+  source?: 'camera' | 'import';
   fileName: string;
   mime: string;
   original: ArrayBuffer;
@@ -225,6 +226,7 @@ export async function addVideo(v: NewVideo): Promise<VideoMeta> {
     caption: v.caption ?? '',
     capturedAt: v.capturedAt ?? Date.now(),
     durationSec: v.durationSec,
+    source: v.source,
     fileName: v.fileName,
     mime: v.mime,
     bytes: v.original.byteLength,
@@ -237,8 +239,12 @@ export async function addVideo(v: NewVideo): Promise<VideoMeta> {
     await db.videoData.add({ id: meta.id, original: v.original });
   });
   const gpsTxt = v.gps ? `${v.gps.lat.toFixed(6)},${v.gps.lng.toFixed(6)}` : v.gpsStatus;
-  await updateJob(v.jobId, {}, 'video_added', `${v.fileName} ${v.durationSec}s ${hash} ${gpsTxt}`);
+  await updateJob(v.jobId, {}, v.source === 'import' ? 'video_uploaded' : 'video_added', `${v.fileName} ${v.durationSec}s ${hash} ${gpsTxt}`);
   return meta;
+}
+
+export async function markVideoShared(video: VideoMeta, sentAs: string) {
+  await logEvent(video.jobId, 'video_shared', `${sentAs} original ${video.sha256}`);
 }
 
 export async function deleteVideo(video: VideoMeta) {

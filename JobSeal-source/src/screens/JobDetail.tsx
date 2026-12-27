@@ -6,12 +6,13 @@ import { getTemplate, QTY_UNITS, tl } from '../core/templates';
 import { fmtBytes, fmtDateTime, fmtGps, fmtTzOffset, shortHash } from '../core/format';
 import { sha256 } from '../core/hash';
 import type { StrKey } from '../core/i18n';
-import { addPhoto, deleteJob, deletePhoto, historyHead, saveCustomer, saveReport, setPhotoCaption, updateJob, verifyJob, type VerifyResult } from '../data/repo';
-import { captureNative, getGps, isNative, makePreview, MediaError, readFile, type RawImage } from '../data/media';
+import { addPhoto, addVideo, deleteJob, deletePhoto, deleteVideo, historyHead, saveCustomer, saveReport, setPhotoCaption, updateJob, verifyJob, type VerifyResult } from '../data/repo';
+import { captureNative, getGps, isNative, makePreview, MediaError, readFile, readVideo, type RawImage } from '../data/media';
 import { buildReportPdf } from '../data/report';
 import { noteReportGenerated, reportsUsedThisMonth } from '../data/billing';
 import { canGenerateReport } from '../core/plan';
 import { Button, Card, Chip, Empty, Field, Header, Icon, Section, Select, Sheet, StatusBadge, TextArea, Thumb, usePreviewUrl } from '../ui/kit';
+import { SendVideoButton, VideoPreview } from '../ui/VideoPreview';
 import { SignaturePad } from '../ui/SignaturePad';
 import { useApp } from '../ui/store';
 import { ReportCard } from './Reports';
@@ -31,6 +32,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
   const { t, lang, back, go, toast, settings, plan } = useApp();
   const job = useLiveQuery(() => db.jobs.get(jobId), [jobId]);
   const photos = useLiveQuery(() => db.photos.where('jobId').equals(jobId).sortBy('capturedAt'), [jobId]);
+  const videos = useLiveQuery(() => db.videos.where('jobId').equals(jobId).sortBy('capturedAt'), [jobId]);
   const reports = useLiveQuery(() => db.reports.where('jobId').equals(jobId).reverse().sortBy('version'), [jobId]);
   const events = useLiveQuery(() => db.audit.where('jobId').equals(jobId).sortBy('seq'), [jobId]);
   const customers = useLiveQuery(() => db.customers.orderBy('name').toArray(), []);
@@ -46,6 +48,8 @@ export function JobDetail({ jobId }: { jobId: string }) {
   const [showHistory, setShowHistory] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const camInput = useRef<HTMLInputElement>(null);
+  const videoCamInput = useRef<HTMLInputElement>(null);
+  const videoFileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (job && (!form || form.id !== job.id)) setForm(job);
@@ -105,6 +109,23 @@ export function JobDetail({ jobId }: { jobId: string }) {
     }
   };
 
+  const onVideo = async (file: File | undefined, source: 'camera' | 'import') => {
+    if (!file) return;
+    setBusy('video');
+    try {
+      // An uploaded video may have been filmed anywhere, so it never gets the phone's current location.
+      const gpsP = source === 'camera' ? getGps() : Promise.resolve({ gps: null, status: 'unavailable' as const });
+      const { bytes, mime, fileName, durationSec } = await readVideo(file);
+      const { gps, status } = await gpsP;
+      await addVideo({ jobId: job.id, source, fileName, mime, original: bytes, durationSec, gps, gpsStatus: status });
+      toast(t('video_saved'));
+    } catch (e) {
+      toast(e instanceof MediaError ? t('video_too_large') : `${t('err_generic')}: ${(e as Error).message}`, 'err');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const generate = async () => {
     if (!canGenerateReport(plan.pro, await reportsUsedThisMonth())) {
       toast(t('limit_reached'), 'err');
@@ -120,6 +141,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
       const pdf = buildReportPdf({
         job: fresh,
         photos: metas.map((meta, i) => ({ meta, preview: data[i]!.preview })),
+        videos: await db.videos.where('jobId').equals(job.id).sortBy('capturedAt'),
         settings,
         lang,
         version: fresh.reportCount + 1,
@@ -167,6 +189,8 @@ export function JobDetail({ jobId }: { jobId: string }) {
       <Header title={job.ticketNo} subtitle={tl(tpl.name, lang)} onBack={back} />
       <input ref={fileInput} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { onFiles(e.target.files, 'import'); e.target.value = ''; }} />
       <input ref={camInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { onFiles(e.target.files, 'camera'); e.target.value = ''; }} />
+      <input ref={videoCamInput} type="file" accept="video/*" capture="environment" className="hidden" onChange={(e) => { void onVideo(e.target.files?.[0], 'camera'); e.target.value = ''; }} />
+      <input ref={videoFileInput} type="file" accept="video/*" className="hidden" onChange={(e) => { void onVideo(e.target.files?.[0], 'import'); e.target.value = ''; }} />
       <main className="space-y-7 p-4 pb-10">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={job.status} />
@@ -190,6 +214,12 @@ export function JobDetail({ jobId }: { jobId: string }) {
             <Button size="xl" icon="image" onClick={() => fileInput.current?.click()} disabled={!!busy} className="!text-base flex-col !gap-1" data-testid="import-photo">
               {t('import_photo')}
             </Button>
+            <Button variant="primary" size="xl" icon="video" className="col-span-2" onClick={() => videoCamInput.current?.click()} disabled={!!busy} data-testid="record-video">
+              {busy === 'video' ? t('working') : t('record_video')}
+            </Button>
+            <Button size="xl" icon="video" onClick={() => videoFileInput.current?.click()} disabled={!!busy} className="!text-base flex-col !gap-1" data-testid="upload-video">
+              {t('upload_video')}
+            </Button>
           </div>
           {photos && photos.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{t('photos_tip')}</p>}
           {STAGES.filter((s) => photos?.some((p) => p.stage === s)).map((s) => (
@@ -205,6 +235,24 @@ export function JobDetail({ jobId }: { jobId: string }) {
               </div>
             </div>
           ))}
+          {!!videos?.length && (
+            <div className="space-y-3">
+              <p className="text-sm font-bold uppercase tracking-wide text-slate-500">{t('videos')}</p>
+              {videos.map((v) => (
+                <Card key={v.id} className="space-y-2">
+                  <VideoPreview video={v} />
+                  <p className="text-sm font-semibold dark:text-white">
+                    {t(v.source === 'import' ? 'video_uploaded' : 'video_recorded')} · {fmtDateTime(v.capturedAt, lang)}
+                  </p>
+                  <p className="text-xs text-slate-500">{v.durationSec}s · {fmtBytes(v.bytes)} · SHA-256 {shortHash(v.sha256)}</p>
+                  <SendVideoButton video={v} />
+                  <Button variant="ghost" icon="trash" onClick={async () => { if (window.confirm(t('confirm_delete_video'))) await deleteVideo(v); }}>
+                    {t('delete_video')}
+                  </Button>
+                </Card>
+              ))}
+            </div>
+          )}
         </Section>
 
         {/* Details */}
@@ -300,7 +348,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
           <Button icon="shield" block onClick={async () => setVerify(await verifyJob(job.id))}>{t('verify_job')}</Button>
           {verify && (
             <div className={`rounded-xl p-3 text-sm font-semibold ${verify.ok ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100' : 'bg-red-100 text-red-900 dark:bg-red-900/50 dark:text-red-100'}`} data-testid="verify-result">
-              {verify.ok ? `${t('verify_ok')} (${verify.checkedPhotos} ${t('photos').toLowerCase()}, ${verify.events} ${t('history_events')})` : `${t('verify_failed')}: ${verify.badPhotoIds.length + verify.missingPhotoIds.length} photo(s)${verify.chainBreakAt >= 0 ? `, history #${verify.chainBreakAt + 1}` : ''}`}
+              {verify.ok ? `${t('verify_ok')} (${verify.checkedPhotos} ${t('photos').toLowerCase()}, ${verify.checkedVideos} ${t('videos').toLowerCase()}, ${verify.events} ${t('history_events')})` : `${t('verify_failed')}: ${verify.badPhotoIds.length + verify.missingPhotoIds.length} photo(s), ${verify.badVideoIds.length} video(s)${verify.chainBreakAt >= 0 ? `, history #${verify.chainBreakAt + 1}` : ''}`}
             </div>
           )}
           <Button variant="ghost" onClick={() => setShowHistory((x) => !x)}>{t('history')} ({events?.length ?? 0})</Button>

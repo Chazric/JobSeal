@@ -59,6 +59,8 @@ export interface VideoMeta {
   caption: string;
   capturedAt: number;
   durationSec: number;
+  /** Missing on videos saved before uploads were labelled. */
+  source?: 'camera' | 'import';
   fileName: string;
   mime: string;
   bytes: number;

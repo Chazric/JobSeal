@@ -14,15 +14,16 @@ import {
   saveVoiceNote,
   updateJob,
 } from '../data/repo';
-import { captureNative, getGps, isNative, makePreview, readFile } from '../data/media';
+import { captureNative, getGps, isNative, makePreview, MediaError, readFile, readVideo } from '../data/media';
 import { buildReportPdf } from '../data/report';
 import { copyText, shareFile } from '../data/share';
 import { SYNC_ENABLED } from '../data/sync';
 import { startVoiceCapture, type VoiceRecorderSession } from '../data/voice';
 import { formatStructuredReport } from '../core/aiReport';
 import { fmtBytes, fmtDateTime, fmtGps, shortHash } from '../core/format';
-import type { DeliveryMethod, PhotoMeta, PhotoStage, ReportRecord, SendInfo, VideoMeta } from '../core/types';
+import type { DeliveryMethod, PhotoMeta, PhotoStage, ReportRecord, SendInfo } from '../core/types';
 import { Button, Card, Chip, Field, Header, Icon, Section, Select, Sheet, TextArea, Thumb } from '../ui/kit';
+import { SendVideoButton, VideoPreview } from '../ui/VideoPreview';
 import { SignaturePad } from '../ui/SignaturePad';
 import { useApp } from '../ui/store';
 
@@ -50,27 +51,8 @@ const EMPTY_SEND: SendInfo = {
   deliveryNotes: '',
 };
 
-function VideoPreview({ video }: { video: VideoMeta }) {
-  const [url, setUrl] = useState<string>();
-  useEffect(() => {
-    let alive = true;
-    let obj: string | undefined;
-    db.videoData.get(video.id).then((d) => {
-      if (!d || !alive) return;
-      obj = URL.createObjectURL(new Blob([d.original], { type: video.mime }));
-      setUrl(obj);
-    });
-    return () => {
-      alive = false;
-      if (obj) URL.revokeObjectURL(obj);
-    };
-  }, [video.id, video.mime]);
-  if (!url) return null;
-  return <video src={url} controls playsInline className="max-h-56 w-full rounded-xl bg-black" />;
-}
-
 export function RecordJob({ jobId }: { jobId: string }) {
-  const { back, go, settings, lang, toast } = useApp();
+  const { t, back, go, settings, lang, toast } = useApp();
   const job = useLiveQuery(() => db.jobs.get(jobId), [jobId]);
   const photos = useLiveQuery(() => db.photos.where('jobId').equals(jobId).sortBy('capturedAt'), [jobId]) ?? [];
   const videos = useLiveQuery(() => db.videos.where('jobId').equals(jobId).sortBy('capturedAt'), [jobId]) ?? [];
@@ -84,6 +66,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
   // Media file inputs
   const photoInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const videoUploadRef = useRef<HTMLInputElement>(null);
   const [pendingStage, setPendingStage] = useState<PhotoStage>('before');
   const [retake, setRetake] = useState<PhotoMeta | null>(null);
   const replaceRef = useRef<PhotoMeta | undefined>(undefined);
@@ -210,42 +193,17 @@ export function RecordJob({ jobId }: { jobId: string }) {
     }
   };
 
-  const onVideoFilePicked = async (file?: File) => {
+  const onVideoFilePicked = async (file: File | undefined, source: 'camera' | 'import') => {
     if (!file) return;
     setBusy(true);
     try {
-      const [bytes, gpsRes] = await Promise.all([file.arrayBuffer(), getGps()]);
-      let durationSec = 0;
-      try {
-        const tmpUrl = URL.createObjectURL(file);
-        durationSec = await new Promise<number>((resolve) => {
-          const v = document.createElement('video');
-          v.preload = 'metadata';
-          v.onloadedmetadata = () => {
-            URL.revokeObjectURL(tmpUrl);
-            resolve(Math.round(v.duration || 0));
-          };
-          v.onerror = () => {
-            URL.revokeObjectURL(tmpUrl);
-            resolve(0);
-          };
-          v.src = tmpUrl;
-        });
-      } catch {
-        durationSec = 0;
-      }
-      await addVideo({
-        jobId: job.id,
-        fileName: file.name || `proof_video_${Date.now()}.mp4`,
-        mime: file.type || 'video/mp4',
-        original: bytes,
-        durationSec,
-        gps: gpsRes.gps,
-        gpsStatus: gpsRes.status,
-      });
-      toast('Proof video hashed & saved — now confirm Send Info');
+      const gpsP = source === 'camera' ? getGps() : Promise.resolve({ gps: null, status: 'unavailable' as const });
+      const { bytes, mime, fileName, durationSec } = await readVideo(file);
+      const { gps, status } = await gpsP;
+      await addVideo({ jobId: job.id, source, fileName, mime, original: bytes, durationSec, gps, gpsStatus: status });
+      toast('Video saved on this phone. Next, confirm Send Info.');
     } catch (e) {
-      toast(`Video error: ${(e as Error).message}`, 'err');
+      toast(e instanceof MediaError ? t('video_too_large') : `Video error: ${(e as Error).message}`, 'err');
     } finally {
       setBusy(false);
     }
@@ -518,6 +476,19 @@ export function RecordJob({ jobId }: { jobId: string }) {
                 <Button variant="primary" size="lg" block icon="video" disabled={busy} onClick={() => videoInputRef.current?.click()}>
                   {videos.length > 0 ? 'Record Another Proof Video' : 'Record Proof Video'}
                 </Button>
+                <Button size="lg" block icon="video" disabled={busy} onClick={() => videoUploadRef.current?.click()}>
+                  Upload Video From Phone
+                </Button>
+                <input
+                  ref={videoUploadRef}
+                  type="file"
+                  accept="video/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    void onVideoFilePicked(e.target.files?.[0], 'import');
+                    e.target.value = '';
+                  }}
+                />
                 <input
                   ref={videoInputRef}
                   type="file"
@@ -525,18 +496,19 @@ export function RecordJob({ jobId }: { jobId: string }) {
                   capture="environment"
                   className="hidden"
                   onChange={(e) => {
-                    void onVideoFilePicked(e.target.files?.[0]);
+                    void onVideoFilePicked(e.target.files?.[0], 'camera');
                     e.target.value = '';
                   }}
                 />
                 {videos.map((v) => (
                   <div key={v.id} className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-navy-700">
                     <VideoPreview video={v} />
+                    <SendVideoButton video={v} />
                     <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
                       <span>
                         {v.fileName} · {v.durationSec}s · {fmtBytes(v.bytes)}
                       </span>
-                      <button type="button" className="font-semibold text-red-600" onClick={() => void deleteVideo(v)}>
+                      <button type="button" className="font-semibold text-red-600" onClick={() => { if (window.confirm(t('confirm_delete_video'))) void deleteVideo(v); }}>
                         Remove
                       </button>
                     </div>

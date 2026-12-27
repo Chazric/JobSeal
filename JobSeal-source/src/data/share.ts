@@ -30,7 +30,14 @@ export async function copyText(text: string): Promise<boolean> {
 /** Shares a file via the OS share sheet. Resolves true if the share completed. */
 export async function shareFile(data: ArrayBuffer, fileName: string, mime: string, title: string): Promise<boolean> {
   if (isNative()) {
-    const { uri } = await Filesystem.writeFile({ path: fileName, data: toBase64(data), directory: Directory.Cache });
+    // Videos are large, so they cross to the native side in pieces. Base64 pieces must be a multiple of 3 bytes.
+    const piece = 3 * 1024 * 1024;
+    const path = fileName;
+    const directory = Directory.Cache;
+    const { uri } = await Filesystem.writeFile({ path, data: toBase64(data.slice(0, piece)), directory });
+    for (let at = piece; at < data.byteLength; at += piece) {
+      await Filesystem.appendFile({ path, data: toBase64(data.slice(at, at + piece)), directory });
+    }
     try {
       await Share.share({ title, files: [uri], dialogTitle: title });
       return true;

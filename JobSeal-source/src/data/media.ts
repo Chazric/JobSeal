@@ -108,3 +108,25 @@ export async function makePreview(raw: RawImage, maxSide = 1600) {
     img.close();
   }
 }
+
+/** Bigger files can make the phone run out of memory while they are fingerprinted. */
+export const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
+
+export async function readVideo(file: File): Promise<RawImage & { durationSec: number }> {
+  if (file.size > MAX_VIDEO_BYTES) throw new MediaError('video_too_large');
+  const url = URL.createObjectURL(file);
+  const durationSec = await new Promise<number>((resolve) => {
+    const v = document.createElement('video');
+    const done = (sec: number) => {
+      clearTimeout(timer);
+      resolve(Number.isFinite(sec) ? Math.round(sec) : 0);
+    };
+    const timer = setTimeout(() => done(0), 5000);
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => done(v.duration);
+    v.onerror = () => done(0);
+    v.src = url;
+  });
+  URL.revokeObjectURL(url);
+  return { bytes: await file.arrayBuffer(), mime: file.type || 'video/mp4', fileName: file.name || `video_${Date.now()}.mp4`, durationSec };
+}

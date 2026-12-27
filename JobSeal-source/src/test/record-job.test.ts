@@ -18,6 +18,7 @@ import {
 import { formatStructuredReportOffline } from '../core/aiReport';
 import { verifyReportManifest } from '../core/manifest';
 import { buildReportPdf } from '../data/report';
+import { exportBackup, importBackup } from '../data/backup';
 import { correctFalseReceipts, enqueueSync, getPendingSyncCount, processSyncQueue, type SyncTransport } from '../data/sync';
 import { sha256 } from '../core/hash';
 
@@ -284,4 +285,22 @@ describe('JobSeal Offline-First Record Job, Video Proof, Send Info, Manifest & S
     expect(await correctFalseReceipts()).toBe(0);
   });
 
+
+  it('labels uploaded videos and keeps them through a backup', async () => {
+    const job = await createJob('general');
+    const v = await addVideo({ jobId: job.id, source: 'import', fileName: 'phone.mov', mime: 'video/quicktime', original: buf('phone-video'), durationSec: 4, gps: null, gpsStatus: 'unavailable' });
+    expect(v.source).toBe('import');
+    expect(await db.audit.where('jobId').equals(job.id).filter((e) => e.type === 'video_uploaded').count()).toBe(1);
+
+    const backup = await exportBackup();
+    await db.videoData.delete(v.id);
+    await importBackup(backup);
+    expect((await verifyJob(job.id)).ok).toBe(true);
+
+    // A backup made before videos were included must not wipe the saved video.
+    const old = JSON.parse(new TextDecoder().decode(backup));
+    for (const row of old.tables.videoData) row.original = {};
+    await importBackup(new TextEncoder().encode(JSON.stringify(old)).buffer as ArrayBuffer);
+    expect((await verifyJob(job.id)).ok).toBe(true);
+  });
 });

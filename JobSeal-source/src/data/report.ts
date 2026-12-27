@@ -236,9 +236,10 @@ export function buildReportPdf(input: ReportInput): ArrayBuffer {
     heading(`Proof Video Evidence (${videos.length})`);
     for (const v of videos) {
       ensure(42);
-      const vGps = v.gps ? fmtGps(v.gps) : v.gpsStatus;
+      const uploaded = v.source === 'import';
+      const vGps = uploaded ? 'not recorded (uploaded file)' : v.gps ? fmtGps(v.gps) : v.gpsStatus;
       para(
-        `${v.fileName} (${v.durationSec}s, ${fmtBytes(v.bytes)}) | Captured: ${fmtDateTime(v.capturedAt, lang)} | GPS: ${vGps}`,
+        `${v.fileName} (${v.durationSec}s, ${fmtBytes(v.bytes)}) | ${uploaded ? 'Uploaded from phone' : 'Captured'}: ${fmtDateTime(v.capturedAt, lang)} | GPS: ${vGps}`,
         9,
         [30, 30, 30],
       );
