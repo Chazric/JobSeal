@@ -25,7 +25,7 @@ async function resizeLogo(file: File): Promise<string> {
   }
 }
 
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
 
 export function SettingsScreen() {
   const { t, settings, update, back, toast } = useApp();
