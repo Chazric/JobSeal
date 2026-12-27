@@ -18,7 +18,7 @@ import {
 import { formatStructuredReportOffline } from '../core/aiReport';
 import { verifyReportManifest } from '../core/manifest';
 import { buildReportPdf } from '../data/report';
-import { enqueueSync, getPendingSyncCount, processSyncQueue, type SyncTransport } from '../data/sync';
+import { correctFalseReceipts, enqueueSync, getPendingSyncCount, processSyncQueue, type SyncTransport } from '../data/sync';
 import { sha256 } from '../core/hash';
 
 const buf = (s: string) => new TextEncoder().encode(s).buffer;
@@ -257,4 +257,31 @@ describe('JobSeal Offline-First Record Job, Video Proof, Send Info, Manifest & S
     const forged = { ...rec.manifest!, ticketNo: 'FORGED-999' };
     expect(await verifyReportManifest(forged)).toBe(false);
   });
+
+  it('never claims a sync without a server, and takes back earlier false claims', async () => {
+    const job = await createJob('general');
+    const make = async () => {
+      const fresh = (await db.jobs.get(job.id))!;
+      const pdf = buildReportPdf({ job: fresh, photos: [], videos: [], settings: await getSettings(), lang: 'en', version: fresh.reportCount + 1, history: await historyHead(job.id) });
+      return saveReport(fresh, pdf);
+    };
+    const rec = await make();
+    expect(await processSyncQueue(undefined, () => true)).toEqual({ synced: 0, failed: 0, skippedOffline: false });
+    expect((await db.reports.get(rec.id))!.serverReceiptAt).toBeUndefined();
+
+    // What earlier versions stored
+    await db.reports.update(rec.id, { syncStatus: 'synced', serverReceiptAt: 5, manifest: { ...rec.manifest!, serverReceiptAt: 5 } });
+    await db.jobs.update(job.id, { syncStatus: 'synced', serverReceiptAt: 5 });
+    await db.syncQueue.where('jobId').equals(job.id).modify({ status: 'synced', serverReceiptAt: 5 });
+    expect((await verifyJob(job.id)).ok).toBe(false);
+
+    expect(await correctFalseReceipts()).toBe(1);
+    const fixed = (await db.reports.get(rec.id))!;
+    expect([fixed.syncStatus, fixed.serverReceiptAt]).toEqual(['pending', undefined]);
+    expect((await db.jobs.get(job.id))!.serverReceiptAt).toBeUndefined();
+    expect((await db.syncQueue.where('jobId').equals(job.id).first())!.status).toBe('pending');
+    expect((await verifyJob(job.id)).ok).toBe(true);
+    expect(await correctFalseReceipts()).toBe(0);
+  });
+
 });

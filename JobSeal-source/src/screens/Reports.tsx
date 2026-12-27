@@ -6,7 +6,8 @@ import { fmtBytes, fmtDateTime, shortHash } from '../core/format';
 import { sha256 } from '../core/hash';
 import { verifyReportManifest } from '../core/manifest';
 import { findReportByHash, markReportShared } from '../data/repo';
-import { shareFile } from '../data/share';
+import { copyText, shareFile } from '../data/share';
+import { SYNC_ENABLED } from '../data/sync';
 import { Button, Card, Chip, Empty, Field, Header, Icon, Section } from '../ui/kit';
 import { useApp } from '../ui/store';
 
@@ -34,13 +35,10 @@ export function ReportCard({ rec, showTicket = true }: { rec: ReportRecord; show
     window.open(url, '_blank');
   };
 
-  const emailRecipient = () => {
-    const dest = rec.sendInfo?.recipientEmail ?? '';
-    const subj = encodeURIComponent(`JobSeal Report ${rec.ticketNo} v${rec.version}`);
-    const body = encodeURIComponent(
-      `JobSeal Report ${rec.fileName}\nSHA-256: ${rec.sha256}\nReference #: ${rec.sendInfo?.referenceNo || 'N/A'}`,
-    );
-    window.location.href = `mailto:${encodeURIComponent(dest)}?subject=${subj}&body=${body}`;
+  const emailRecipient = async () => {
+    const dest = rec.sendInfo?.recipientEmail?.trim();
+    if (dest) toast((await copyText(dest)) ? `Choose Mail, then paste ${dest}` : `Choose Mail, then enter ${dest}`);
+    await share();
   };
 
   const destLabel = [rec.sendInfo?.recipientName, rec.sendInfo?.recipientCompany, rec.sendInfo?.recipientEmail || rec.sendInfo?.recipientPhone]
@@ -54,7 +52,7 @@ export function ReportCard({ rec, showTicket = true }: { rec: ReportRecord; show
         <button type="button" className="min-w-0 flex-1 text-left" onClick={() => showTicket && go({ name: 'job', jobId: rec.jobId })}>
           <div className="flex flex-wrap items-center gap-2">
             {showTicket && <p className="font-mono text-sm font-bold text-brand dark:text-brand-light">{rec.ticketNo}</p>}
-            {rec.syncStatus && (
+            {SYNC_ENABLED && rec.syncStatus && (
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                   rec.syncStatus === 'synced'
@@ -72,7 +70,7 @@ export function ReportCard({ rec, showTicket = true }: { rec: ReportRecord; show
             {t('version')} {rec.version} · {fmtBytes(rec.bytes)}
           </p>
           <p className="text-xs text-slate-500 dark:text-slate-400">{fmtDateTime(rec.createdAt, lang)}</p>
-          {destLabel && <p className="text-xs font-medium text-sky-700 dark:text-sky-300">Sent To: {destLabel}</p>}
+          {destLabel && <p className="text-xs font-medium text-sky-700 dark:text-sky-300">Recipient: {destLabel}</p>}
           <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
             SHA-256 {shortHash(rec.sha256)}{rec.manifest ? ' · ECDSA Signed' : ''}
           </p>
@@ -88,7 +86,7 @@ export function ReportCard({ rec, showTicket = true }: { rec: ReportRecord; show
           {t('share')}
         </Button>
         {rec.sendInfo?.recipientEmail && (
-          <Button variant="secondary" icon="send" onClick={emailRecipient}>
+          <Button variant="secondary" icon="send" onClick={() => void emailRecipient()} disabled={busy}>
             Email
           </Button>
         )}

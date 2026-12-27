@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
 import { createJob, getUnfinishedRecordDraft } from '../data/repo';
 import { getGps } from '../data/media';
-import { processSyncQueue } from '../data/sync';
+import { processSyncQueue, SYNC_ENABLED } from '../data/sync';
 import { Button, Card, Empty, Header, Icon, Section } from '../ui/kit';
 import { useApp } from '../ui/store';
 import { JobRow } from './Jobs';
@@ -77,7 +77,7 @@ export function Home() {
                 {offline ? 'OFFLINE MODE' : 'ONLINE'}
               </span>
               <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-100">
-                {pendingSyncCount} Pending Sync
+                {SYNC_ENABLED ? `${pendingSyncCount} Pending Sync` : 'Saved on this phone'}
               </span>
             </div>
           </div>
@@ -113,7 +113,7 @@ export function Home() {
         )}
 
         {/* PENDING SYNC BANNER */}
-        {pendingSyncCount > 0 && (
+        {SYNC_ENABLED && pendingSyncCount > 0 && (
           <Card className="flex items-center justify-between gap-3 border-amber-400/60 bg-amber-50 dark:bg-amber-950/30">
             <div>
               <p className="font-bold text-amber-900 dark:text-amber-200">

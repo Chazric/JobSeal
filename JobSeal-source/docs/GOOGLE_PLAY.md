@@ -41,7 +41,7 @@ The switch is the build variable `VITE_ANDROID_STORE=play` (see `src/data/appsto
    renewals every few minutes).
 6. **Store listing:** short and full description, icon 512×512, feature graphic 1024×500, phone screenshots.
 7. **App content:**
-   - Privacy policy: https://dropproof-legal.onrender.com/privacy.html
+   - Privacy policy: https://jobseal-legal.onrender.com/privacy.html
    - Data safety: answers in `policies/word/JobSeal_App_Privacy_Answer_Sheet.docx` (Google Play section).
    - Ads: No. Target audience: 18+. Content rating questionnaire: business/productivity tool.
    - Permissions used: Camera, Location (while in use), Photos.

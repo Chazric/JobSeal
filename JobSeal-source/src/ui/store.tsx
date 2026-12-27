@@ -7,7 +7,7 @@ import { getCachedStoreEntitlement, onStoreEntitlementsChanged, refreshStoreEnti
 import { DEFAULT_SETTINGS, type Lang, type Settings } from '../core/types';
 import { translate, type StrKey } from '../core/i18n';
 import { getSettings, saveSettings } from '../data/repo';
-import { processSyncQueue } from '../data/sync';
+import { correctFalseReceipts, processSyncQueue } from '../data/sync';
 
 export type TabName = 'home' | 'jobs' | 'reports' | 'tools' | 'customers';
 export type Route =
@@ -53,6 +53,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   langRef.current = settings.lang;
 
   useEffect(() => {
+    void correctFalseReceipts().catch(() => undefined);
     getSettings().then((s) => {
       setSettings(s);
       setReady(true);

@@ -16,12 +16,13 @@ import {
 } from '../data/repo';
 import { captureNative, getGps, isNative, makePreview, readFile } from '../data/media';
 import { buildReportPdf } from '../data/report';
-import { shareFile } from '../data/share';
+import { copyText, shareFile } from '../data/share';
+import { SYNC_ENABLED } from '../data/sync';
 import { startVoiceCapture, type VoiceRecorderSession } from '../data/voice';
 import { formatStructuredReport } from '../core/aiReport';
 import { fmtBytes, fmtDateTime, fmtGps, shortHash } from '../core/format';
 import type { DeliveryMethod, PhotoMeta, PhotoStage, ReportRecord, SendInfo, VideoMeta } from '../core/types';
-import { Button, Card, Chip, Field, Header, Icon, Section, Select, TextArea, Thumb } from '../ui/kit';
+import { Button, Card, Chip, Field, Header, Icon, Section, Select, Sheet, TextArea, Thumb } from '../ui/kit';
 import { SignaturePad } from '../ui/SignaturePad';
 import { useApp } from '../ui/store';
 
@@ -84,6 +85,8 @@ export function RecordJob({ jobId }: { jobId: string }) {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const [pendingStage, setPendingStage] = useState<PhotoStage>('before');
+  const [retake, setRetake] = useState<PhotoMeta | null>(null);
+  const replaceRef = useRef<PhotoMeta | undefined>(undefined);
 
   // Send / Recipient info state
   const [sendForm, setSendForm] = useState<SendInfo>(EMPTY_SEND);
@@ -146,13 +149,14 @@ export function RecordJob({ jobId }: { jobId: string }) {
 
   const handleCapturePhoto = async (stage: PhotoStage, replaceExisting?: PhotoMeta) => {
     setPendingStage(stage);
+    setRetake(null);
+    replaceRef.current = replaceExisting;
     if (isNative()) {
       setBusy(true);
       try {
         const [raw, gpsRes] = await Promise.all([captureNative(), getGps()]);
         if (!raw) return;
         const { preview, width, height } = await makePreview(raw);
-        if (replaceExisting) await deletePhoto(replaceExisting);
         await addPhoto({
           jobId: job.id,
           stage,
@@ -166,6 +170,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
           gps: gpsRes.gps,
           gpsStatus: gpsRes.status,
         });
+        if (replaceExisting) await deletePhoto(replaceExisting);
         toast(`${stage.toUpperCase()} photo saved locally`);
       } catch (e) {
         toast(`Camera error: ${(e as Error).message}`, 'err');
@@ -183,8 +188,6 @@ export function RecordJob({ jobId }: { jobId: string }) {
     try {
       const [raw, gpsRes] = await Promise.all([readFile(file), getGps()]);
       const { preview, width, height } = await makePreview(raw);
-      const existing = photoForStage(pendingStage);
-      if (existing) await deletePhoto(existing);
       await addPhoto({
         jobId: job.id,
         stage: pendingStage,
@@ -198,6 +201,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
         gps: gpsRes.gps,
         gpsStatus: gpsRes.status,
       });
+      if (replaceRef.current) await deletePhoto(replaceRef.current);
       toast(`${pendingStage.toUpperCase()} photo saved locally`);
     } catch (e) {
       toast(`Photo error: ${(e as Error).message}`, 'err');
@@ -377,7 +381,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
       });
       const rec = await saveReport(freshJob, pdf);
       setGeneratedRec(rec);
-      toast(`JobSeal PDF v${rec.version} saved offline & queued for sync`);
+      toast(`JobSeal PDF v${rec.version} saved on this phone`);
     } catch (e) {
       toast(`PDF error: ${(e as Error).message}`, 'err');
     } finally {
@@ -408,28 +412,11 @@ export function RecordJob({ jobId }: { jobId: string }) {
     }
   };
 
-  const handleEmailRecipient = () => {
-    const dest = job.sendInfo?.recipientEmail?.trim() ?? '';
-    const subject = encodeURIComponent(
-      `JobSeal Proof Report ${job.jobSealId ?? job.ticketNo}${job.sendInfo?.referenceNo ? ` (Ref: ${job.sendInfo.referenceNo})` : ''}`,
-    );
-    const body = encodeURIComponent(
-      [
-        `Hello ${job.sendInfo?.recipientName || job.customerName || ''},`,
-        '',
-        `Attached is the verified JobSeal field documentation report.`,
-        `JobSeal ID: ${job.jobSealId ?? job.ticketNo}`,
-        job.siteAddress ? `Jobsite: ${job.siteAddress}` : '',
-        job.sendInfo?.referenceNo ? `Reference #: ${job.sendInfo.referenceNo}` : '',
-        latestRec ? `Report File: ${latestRec.fileName}` : '',
-        latestRec ? `PDF SHA-256: ${latestRec.sha256}` : '',
-        '',
-        job.structuredReport?.workPerformed ? `Summary: ${job.structuredReport.workPerformed}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    );
-    window.location.href = `mailto:${encodeURIComponent(dest)}?subject=${subject}&body=${body}`;
+  /** The share sheet attaches the PDF; a mailto: link cannot. */
+  const handleEmailRecipient = async () => {
+    const dest = job.sendInfo?.recipientEmail?.trim();
+    if (dest) toast((await copyText(dest)) ? `Choose Mail, then paste ${dest}` : `Choose Mail, then enter ${dest}`);
+    await handleSharePdf();
   };
 
   const handlePrintPdf = async () => {
@@ -483,6 +470,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {REQUIRED_STAGES.map(({ stage, title, subtitle }) => {
                   const existing = photoForStage(stage);
+                  const count = photos.filter((p) => p.stage === stage).length;
                   return (
                     <Card key={stage} className="space-y-3">
                       <div className="flex items-center justify-between">
@@ -490,13 +478,13 @@ export function RecordJob({ jobId }: { jobId: string }) {
                           <p className="font-bold text-navy-900 dark:text-white">{title}</p>
                           <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
                         </div>
-                        {existing && <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">Saved</span>}
+                        {existing && <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">{count > 1 ? `${count} photos` : 'Saved'}</span>}
                       </div>
                       {existing ? (
                         <div className="space-y-2">
                           <Thumb photoId={existing.id} className="h-40 w-full rounded-xl" />
                           <p className="font-mono text-[11px] text-slate-500">SHA-256 {shortHash(existing.sha256)}</p>
-                          <Button size="md" block icon="camera" disabled={busy} onClick={() => void handleCapturePhoto(stage, existing)}>
+                          <Button size="md" block icon="camera" disabled={busy} onClick={() => setRetake(existing)}>
                             Retake {title}
                           </Button>
                         </div>
@@ -568,6 +556,22 @@ export function RecordJob({ jobId }: { jobId: string }) {
             </Button>
           </div>
         )}
+
+        <Sheet open={retake !== null} onClose={() => setRetake(null)} title="Keep this photo?">
+          {retake && (
+            <div className="space-y-3">
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                Keeping both is safer: this one stays as evidence and both appear in the report.
+              </p>
+              <Button variant="primary" size="lg" block icon="camera" onClick={() => void handleCapturePhoto(retake.stage)}>
+                Keep both
+              </Button>
+              <Button variant="danger" size="lg" block icon="trash" onClick={() => void handleCapturePhoto(retake.stage, retake)}>
+                Replace and delete this photo
+              </Button>
+            </div>
+          )}
+        </Sheet>
 
         {/* STEP 1: SEND / RECIPIENT INFO */}
         {step === 1 && (
@@ -642,9 +646,8 @@ export function RecordJob({ jobId }: { jobId: string }) {
                     options={[
                       { value: 'email', label: 'Email (PDF + Proof Summary)' },
                       { value: 'share', label: 'OS Share Sheet (AirDrop / Messages / Drive)' },
-                      { value: 'sms', label: 'SMS / Text Link' },
+                      { value: 'sms', label: 'Text Message (PDF)' },
                       { value: 'print', label: 'Print Hard Copy' },
-                      { value: 'cloud_sync', label: 'Company Cloud Sync Portal' },
                     ]}
                   />
                 </div>
@@ -879,14 +882,17 @@ export function RecordJob({ jobId }: { jobId: string }) {
                   </div>
                   <p className="break-all font-mono text-[11px] text-slate-500">PDF SHA-256: {latestRec.sha256}</p>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    Sync Status: <strong>{(latestRec.syncStatus ?? 'pending').toUpperCase()}</strong>
-                    {latestRec.serverReceiptAt ? ` · Server receipt ${fmtDateTime(latestRec.serverReceiptAt, lang)}` : ' · Saved offline, will auto-sync when online'}
+                    {!SYNC_ENABLED
+                      ? 'Saved on this phone'
+                      : latestRec.serverReceiptAt
+                        ? `Synced · Server receipt ${fmtDateTime(latestRec.serverReceiptAt, lang)}`
+                        : 'Saved on this phone · Will sync when online'}
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <Button variant="primary" icon="share" disabled={busy} onClick={() => void handleSharePdf()}>
                       Share / Send PDF
                     </Button>
-                    <Button variant="secondary" icon="send" onClick={handleEmailRecipient}>
+                    <Button variant="secondary" icon="send" disabled={busy} onClick={() => void handleEmailRecipient()}>
                       Email Recipient
                     </Button>
                     <Button variant="secondary" icon="printer" onClick={() => void handlePrintPdf()}>

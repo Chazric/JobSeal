@@ -17,6 +17,16 @@ export function fromBase64(b64: string): ArrayBuffer {
   return out.buffer;
 }
 
+/** Copies the recipient so it can be pasted into Mail; the share sheet cannot fill it in. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Shares a file via the OS share sheet. Resolves true if the share completed. */
 export async function shareFile(data: ArrayBuffer, fileName: string, mime: string, title: string): Promise<boolean> {
   if (isNative()) {

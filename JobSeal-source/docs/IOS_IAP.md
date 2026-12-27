@@ -41,9 +41,9 @@ Both must be in **one subscription group** called "JobSeal Pro". Rank Yearly abo
 
 Hosted free on Render (static site `jobseal-legal`, from the `legal-site/` folder; edits republish automatically):
 
-- Privacy Policy: https://dropproof-legal.onrender.com/privacy.html
-- Terms of Use (includes Apple's minimum EULA terms): https://dropproof-legal.onrender.com/terms.html
-- Support: https://dropproof-legal.onrender.com/support.html
+- Privacy Policy: https://jobseal-legal.onrender.com/privacy.html
+- Terms of Use (includes Apple's minimum EULA terms): https://jobseal-legal.onrender.com/terms.html
+- Support: https://jobseal-legal.onrender.com/support.html
 - Support email: redreishilife+jobseal@gmail.com
 
 The app links them on the Plan card (iOS subscription disclosure) and in Settings › Help & legal (Contact support opens an email). URLs can be overridden with `VITE_PRIVACY_URL`, `VITE_TERMS_URL`, `VITE_SUPPORT_URL` and `VITE_SUPPORT_EMAIL` in `.env.production`.

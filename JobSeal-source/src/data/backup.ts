@@ -1,4 +1,5 @@
 import { db, TABLES } from './db';
+import { correctFalseReceipts } from './sync';
 import { fromBase64, toBase64 } from './share';
 
 const FORMAT = 'jobseal-backup';
@@ -47,5 +48,6 @@ export async function importBackup(data: ArrayBuffer): Promise<number> {
       if (name === 'jobs') count = restored.length;
     }
   });
+  await correctFalseReceipts();
   return count;
 }

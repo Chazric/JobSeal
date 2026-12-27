@@ -119,7 +119,7 @@ export function buildReportPdf(input: ReportInput): ArrayBuffer {
     ['Device Captured', fmtDateTime(job.createdAt, lang)],
     [t('arrival'), fmtDateTime(job.arrivalAt, lang)],
     [t('completion'), fmtDateTime(job.completedAt, lang)],
-    ['Server Receipt', job.serverReceiptAt ? fmtDateTime(job.serverReceiptAt, lang) : 'Pending Synchronization'],
+    ['Server Receipt', job.serverReceiptAt ? fmtDateTime(job.serverReceiptAt, lang) : ''],
     ['PDF Generated', `${fmtDateTime(now, lang)} (${fmtTzOffset(now)})`],
   ];
   const labelW = 130;

@@ -19,31 +19,50 @@ export type SyncTransport = (payload: {
 
 const SYNC_URL = (import.meta.env?.VITE_SYNC_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 
-/** Default transport: posts to configured sync server if set, or confirms local hash-verified receipt when online. */
+/** Without a server, reports live only on this phone and nothing may be called synced. */
+export const SYNC_ENABLED = SYNC_URL !== '';
+
 export const defaultSyncTransport: SyncTransport = async (payload) => {
-  if (SYNC_URL) {
-    const res = await fetch(`${SYNC_URL}/api/sync/reports`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': payload.idempotencyKey,
-      },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`Sync HTTP ${res.status}`);
-    const data = (await res.json()) as Partial<SyncTransportResult>;
-    return {
-      serverReceiptAt: data.serverReceiptAt ?? Date.now(),
-      verifiedHashes: data.verifiedHashes ?? payload.hashes,
-      conflictDetected: Boolean(data.conflictDetected),
-    };
-  }
+  const res = await fetch(`${SYNC_URL}/api/sync/reports`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Idempotency-Key': payload.idempotencyKey,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`Sync HTTP ${res.status}`);
+  const data = (await res.json()) as Partial<SyncTransportResult>;
+  if (!data.serverReceiptAt || !data.verifiedHashes) throw new Error('The server did not confirm this report');
   return {
-    serverReceiptAt: Date.now(),
-    verifiedHashes: { ...payload.hashes },
-    conflictDetected: false,
+    serverReceiptAt: data.serverReceiptAt,
+    verifiedHashes: data.verifiedHashes,
+    conflictDetected: Boolean(data.conflictDetected),
   };
 };
+
+/**
+ * Earlier versions marked reports as synced, with a made-up server receipt, when there was no server.
+ * Takes those claims back. The job history keeps its original entries and gains a correction.
+ */
+export async function correctFalseReceipts(): Promise<number> {
+  if (SYNC_ENABLED) return 0;
+  const reports = await db.reports.filter((r) => r.serverReceiptAt != null || r.syncStatus === 'synced').toArray();
+  const jobs = await db.jobs.filter((j) => j.serverReceiptAt != null || j.syncStatus === 'synced').toArray();
+  for (const r of reports) {
+    // The receipt was added after signing, so removing it makes the signature valid again.
+    const manifest = r.manifest ? { ...r.manifest, serverReceiptAt: undefined } : undefined;
+    await db.reports.update(r.id, { syncStatus: 'pending', serverReceiptAt: undefined, manifest });
+  }
+  for (const j of jobs) await db.jobs.update(j.id, { syncStatus: 'pending', serverReceiptAt: undefined });
+  await db.syncQueue
+    .filter((q) => q.serverReceiptAt != null || q.status === 'synced')
+    .modify({ status: 'pending', serverReceiptAt: undefined, verifiedHashes: {} });
+  for (const id of new Set([...reports.map((r) => r.jobId), ...jobs.map((j) => j.id)])) {
+    await logEvent(id, 'sync_corrected', 'Earlier "synced" entries were wrong: saved on this phone only');
+  }
+  return reports.length;
+}
 
 export function isOnline(): boolean {
   return typeof navigator === 'undefined' ? true : navigator.onLine !== false;
@@ -124,10 +143,11 @@ export interface SyncRunSummary {
 
 /** Processes all pending/failed items in the sync queue with hash verification and idempotency. */
 export async function processSyncQueue(
-  transport: SyncTransport = defaultSyncTransport,
+  transport: SyncTransport | undefined = SYNC_ENABLED ? defaultSyncTransport : undefined,
   onlineCheck: () => boolean = isOnline,
 ): Promise<SyncRunSummary> {
   if (!onlineCheck()) return { synced: 0, failed: 0, skippedOffline: true };
+  if (!transport) return { synced: 0, failed: 0, skippedOffline: false };
 
   const items = await db.syncQueue.where('status').anyOf(['pending', 'failed']).sortBy('createdAt');
   let synced = 0;
@@ -165,11 +185,9 @@ export async function processSyncQueue(
         serverReceiptAt: res.serverReceiptAt,
       });
       if (item.reportId) {
-        const rec = await db.reports.get(item.reportId);
         await db.reports.update(item.reportId, {
           syncStatus: 'synced',
           serverReceiptAt: res.serverReceiptAt,
-          manifest: rec?.manifest ? { ...rec.manifest, serverReceiptAt: res.serverReceiptAt } : undefined,
         });
       }
       await logEvent(
