@@ -512,7 +512,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
                         Remove
                       </button>
                     </div>
-                    <p className="font-mono text-[11px] text-slate-500">SHA-256 {v.sha256}</p>
+                    <p className="break-all font-mono text-[11px] text-slate-500">SHA-256 {v.sha256}</p>
                   </div>
                 ))}
                 {videos.length > 0 && (
