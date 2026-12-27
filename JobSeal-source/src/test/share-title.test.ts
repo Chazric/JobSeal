@@ -6,16 +6,16 @@ const job = { templateId: 'dump_truck', customerName: 'ABC / Supply', ticketNo: 
 
 describe('email subject and attachment name', () => {
   it('names the work, customer and date', () => {
-    expect(shareTitle(job, 'share_photo_report', { lang: 'en', companyName: 'RED REISHI LLC', tag: 'v1', ext: 'pdf' })).toEqual({
-      subject: 'RED REISHI LLC: Job Photos and Report - DP-261227-0002 - Dump truck delivery - ABC / Supply - Dec 27, 2026',
+    expect(shareTitle(job, 'share_photo_report', { lang: 'en', tag: 'v1', ext: 'pdf' })).toEqual({
+      subject: 'JobSeal: Job Photos and Report - DP-261227-0002 - Dump truck delivery - ABC / Supply - Dec 27, 2026',
       fileName: 'Job Photos and Report - DP-261227-0002 - Dump truck delivery - ABC Supply - Dec 27, 2026 - v1.pdf',
     });
   });
 
   it('leaves out what is blank', () => {
     const plain = { ...job, templateId: 'general', customerName: '' };
-    expect(shareTitle(plain, 'share_video', { lang: 'en', companyName: '', tag: '163256', ext: 'mp4' })).toEqual({
-      subject: 'Job Video - DP-261227-0002 - Dec 27, 2026',
+    expect(shareTitle(plain, 'share_video', { lang: 'en', tag: '163256', ext: 'mp4' })).toEqual({
+      subject: 'JobSeal: Job Video - DP-261227-0002 - Dec 27, 2026',
       fileName: 'Job Video - DP-261227-0002 - Dec 27, 2026 - 163256.mp4',
     });
   });

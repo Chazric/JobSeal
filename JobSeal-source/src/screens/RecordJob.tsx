@@ -374,7 +374,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
     try {
       const data = await db.reportData.get(latestRec.id);
       if (!data) throw new Error('PDF not found locally');
-      const ok = await shareReport(latestRec, data.pdf, { lang, companyName: settings.companyName });
+      const ok = await shareReport(latestRec, data.pdf, lang);
       if (ok) {
         await markReportShared(latestRec);
         if (job.sendInfo) {

@@ -70,25 +70,20 @@ export async function shareFile(data: ArrayBuffer, fileName: string, mime: strin
   return true;
 }
 
-interface Sender {
-  lang: Lang;
-  companyName: string;
-}
-
-export async function shareReport(rec: ReportRecord, pdf: ArrayBuffer, from: Sender): Promise<boolean> {
+export async function shareReport(rec: ReportRecord, pdf: ArrayBuffer, lang: Lang): Promise<boolean> {
   const job = await db.jobs.get(rec.jobId);
   if (!job) return shareFile(pdf, rec.fileName, 'application/pdf', rec.fileName);
   const photos = await db.photos.where('jobId').equals(rec.jobId).count();
-  const { subject, fileName } = shareTitle(job, photos ? 'share_photo_report' : 'share_report', { ...from, tag: `v${rec.version}`, ext: 'pdf' });
+  const { subject, fileName } = shareTitle(job, photos ? 'share_photo_report' : 'share_report', { lang, tag: `v${rec.version}`, ext: 'pdf' });
   return shareFile(pdf, fileName, 'application/pdf', subject);
 }
 
 /** Resolves to the name the video was sent under, or null if sharing was cancelled. */
-export async function shareVideo(video: VideoMeta, copy: { data: ArrayBuffer; fileName: string; mime: string }, from: Sender): Promise<string | null> {
+export async function shareVideo(video: VideoMeta, copy: { data: ArrayBuffer; fileName: string; mime: string }, lang: Lang): Promise<string | null> {
   const job = await db.jobs.get(video.jobId);
   const at = new Date(video.capturedAt);
   const tag = [at.getHours(), at.getMinutes(), at.getSeconds()].map((n) => String(n).padStart(2, '0')).join('');
   const ext = /\.([a-z0-9]+)$/i.exec(copy.fileName)?.[1].toLowerCase() ?? 'mp4';
-  const { subject, fileName } = job ? shareTitle(job, 'share_video', { ...from, tag, ext }) : { subject: copy.fileName, fileName: copy.fileName };
+  const { subject, fileName } = job ? shareTitle(job, 'share_video', { lang, tag, ext }) : { subject: copy.fileName, fileName: copy.fileName };
   return (await shareFile(copy.data, fileName, copy.mime, subject)) ? fileName : null;
 }

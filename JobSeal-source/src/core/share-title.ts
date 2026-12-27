@@ -15,16 +15,15 @@ const forFile = (s: string) => s.replace(/[\\/:*?"<>|#%\p{Cc}]+/gu, ' ').replace
 export function shareTitle(
   job: Job,
   what: 'share_photo_report' | 'share_report' | 'share_video',
-  o: { lang: Lang; companyName: string; tag: string; ext: string },
+  o: { lang: Lang; tag: string; ext: string },
 ): ShareTitle {
   const heading = translate(o.lang, what);
   const work = job.templateId === 'general' ? '' : tl(getTemplate(job.templateId).name, o.lang);
   const customer = (job.customerName || job.sendInfo?.recipientName || '').trim().slice(0, 60);
   const day = new Date(job.createdAt).toLocaleDateString(LOCALE[o.lang], { year: 'numeric', month: 'short', day: 'numeric' });
   const main = [heading, job.ticketNo, work, customer, day].filter(Boolean).join(' - ');
-  const company = o.companyName.trim();
   return {
-    subject: company ? `${company}: ${main}` : main,
+    subject: `JobSeal: ${main}`,
     fileName: `${forFile([main, o.tag].join(' - '))}.${o.ext}`,
   };
 }

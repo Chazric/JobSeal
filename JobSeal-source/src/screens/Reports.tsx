@@ -12,7 +12,7 @@ import { Button, Card, Chip, Empty, Field, Header, Icon, Section } from '../ui/k
 import { useApp } from '../ui/store';
 
 export function ReportCard({ rec, showTicket = true }: { rec: ReportRecord; showTicket?: boolean }) {
-  const { t, lang, settings, go, toast } = useApp();
+  const { t, lang, go, toast } = useApp();
   const [busy, setBusy] = useState(false);
 
   const share = async () => {
@@ -20,7 +20,7 @@ export function ReportCard({ rec, showTicket = true }: { rec: ReportRecord; show
     try {
       const data = await db.reportData.get(rec.id);
       if (!data) throw new Error('missing');
-      if (await shareReport(rec, data.pdf, { lang, companyName: settings.companyName })) await markReportShared(rec);
+      if (await shareReport(rec, data.pdf, lang)) await markReportShared(rec);
     } catch (e) {
       toast(`${t('err_generic')}: ${(e as Error).message}`, 'err');
     } finally {

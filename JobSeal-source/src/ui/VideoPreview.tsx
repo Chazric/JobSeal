@@ -29,7 +29,7 @@ export function VideoPreview({ video }: { video: VideoMeta }) {
 const EMAIL_LIMIT = 20 * 1024 * 1024;
 
 export function SendVideoButton({ video }: { video: VideoMeta }) {
-  const { t, lang, settings, toast } = useApp();
+  const { t, lang, toast } = useApp();
   const [busy, setBusy] = useState(false);
 
   const send = async () => {
@@ -38,7 +38,7 @@ export function SendVideoButton({ video }: { video: VideoMeta }) {
       const saved = await db.videoData.get(video.id);
       if (!saved) throw new Error('missing');
       const copy = await toMp4(saved.original, video.fileName, video.mime);
-      const sentAs = await shareVideo(video, copy, { lang, companyName: settings.companyName });
+      const sentAs = await shareVideo(video, copy, lang);
       if (sentAs) await markVideoShared(video, sentAs);
     } catch (e) {
       toast(`${t('err_generic')}: ${(e as Error).message}`, 'err');
