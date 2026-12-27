@@ -16,7 +16,7 @@ import {
 } from '../data/repo';
 import { captureNative, getGps, hasNativeVideo, isNative, makePreview, MediaError, readFile, readVideo, recordVideoNative } from '../data/media';
 import { buildReportPdf } from '../data/report';
-import { copyText, shareFile } from '../data/share';
+import { copyText, shareReport } from '../data/share';
 import { SYNC_ENABLED } from '../data/sync';
 import { startVoiceCapture, type VoiceRecorderSession } from '../data/voice';
 import { formatStructuredReport } from '../core/aiReport';
@@ -374,7 +374,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
     try {
       const data = await db.reportData.get(latestRec.id);
       if (!data) throw new Error('PDF not found locally');
-      const ok = await shareFile(data.pdf, latestRec.fileName, 'application/pdf', latestRec.fileName);
+      const ok = await shareReport(latestRec, data.pdf, { lang, companyName: settings.companyName });
       if (ok) {
         await markReportShared(latestRec);
         if (job.sendInfo) {

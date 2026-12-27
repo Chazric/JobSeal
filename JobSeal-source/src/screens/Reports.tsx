@@ -6,13 +6,13 @@ import { fmtBytes, fmtDateTime, shortHash } from '../core/format';
 import { sha256 } from '../core/hash';
 import { verifyReportManifest } from '../core/manifest';
 import { findReportByHash, markReportShared } from '../data/repo';
-import { copyText, shareFile } from '../data/share';
+import { copyText, shareReport } from '../data/share';
 import { SYNC_ENABLED } from '../data/sync';
 import { Button, Card, Chip, Empty, Field, Header, Icon, Section } from '../ui/kit';
 import { useApp } from '../ui/store';
 
 export function ReportCard({ rec, showTicket = true }: { rec: ReportRecord; showTicket?: boolean }) {
-  const { t, lang, go, toast } = useApp();
+  const { t, lang, settings, go, toast } = useApp();
   const [busy, setBusy] = useState(false);
 
   const share = async () => {
@@ -20,7 +20,7 @@ export function ReportCard({ rec, showTicket = true }: { rec: ReportRecord; show
     try {
       const data = await db.reportData.get(rec.id);
       if (!data) throw new Error('missing');
-      if (await shareFile(data.pdf, rec.fileName, 'application/pdf', rec.fileName)) await markReportShared(rec);
+      if (await shareReport(rec, data.pdf, { lang, companyName: settings.companyName })) await markReportShared(rec);
     } catch (e) {
       toast(`${t('err_generic')}: ${(e as Error).message}`, 'err');
     } finally {

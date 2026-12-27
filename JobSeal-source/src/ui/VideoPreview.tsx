@@ -3,7 +3,7 @@ import type { VideoMeta } from '../core/types';
 import { db } from '../data/db';
 import { toMp4 } from '../data/mp4';
 import { markVideoShared } from '../data/repo';
-import { shareFile } from '../data/share';
+import { shareVideo } from '../data/share';
 import { Button } from './kit';
 import { useApp } from './store';
 
@@ -29,7 +29,7 @@ export function VideoPreview({ video }: { video: VideoMeta }) {
 const EMAIL_LIMIT = 20 * 1024 * 1024;
 
 export function SendVideoButton({ video }: { video: VideoMeta }) {
-  const { t, toast } = useApp();
+  const { t, lang, settings, toast } = useApp();
   const [busy, setBusy] = useState(false);
 
   const send = async () => {
@@ -38,7 +38,8 @@ export function SendVideoButton({ video }: { video: VideoMeta }) {
       const saved = await db.videoData.get(video.id);
       if (!saved) throw new Error('missing');
       const copy = await toMp4(saved.original, video.fileName, video.mime);
-      if (await shareFile(copy.data, copy.fileName, copy.mime, copy.fileName)) await markVideoShared(video, copy.fileName);
+      const sentAs = await shareVideo(video, copy, { lang, companyName: settings.companyName });
+      if (sentAs) await markVideoShared(video, sentAs);
     } catch (e) {
       toast(`${t('err_generic')}: ${(e as Error).message}`, 'err');
     } finally {
