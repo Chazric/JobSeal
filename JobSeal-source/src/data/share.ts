@@ -3,7 +3,7 @@ import { Share } from '@capacitor/share';
 import { shareTitle } from '../core/share-title';
 import type { Lang, ReportRecord, VideoMeta } from '../core/types';
 import { db } from './db';
-import { isNative } from './media';
+import { fitForEmail, isNative } from './media';
 
 export function toBase64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
@@ -41,8 +41,9 @@ export async function shareFile(data: ArrayBuffer, fileName: string, mime: strin
     for (let at = piece; at < data.byteLength; at += piece) {
       await Filesystem.appendFile({ path, data: toBase64(data.slice(at, at + piece)), directory });
     }
+    const file = mime.startsWith('video/') ? await fitForEmail(uri, data.byteLength) : uri;
     try {
-      await Share.share({ title, files: [uri], dialogTitle: title });
+      await Share.share({ title, files: [file], dialogTitle: title });
       return true;
     } catch (e) {
       if (/cancel/i.test(String((e as Error)?.message ?? e))) return false;

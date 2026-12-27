@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { VideoMeta } from '../core/types';
 import { db } from '../data/db';
+import { EMAIL_VIDEO_LIMIT, hasNativeVideo } from '../data/media';
 import { toMp4 } from '../data/mp4';
 import { markVideoShared } from '../data/repo';
 import { shareVideo } from '../data/share';
@@ -26,8 +27,6 @@ export function VideoPreview({ video }: { video: VideoMeta }) {
   return <video src={url} controls playsInline className="max-h-56 w-full rounded-xl bg-black" />;
 }
 
-const EMAIL_LIMIT = 20 * 1024 * 1024;
-
 export function SendVideoButton({ video }: { video: VideoMeta }) {
   const { t, lang, toast } = useApp();
   const [busy, setBusy] = useState(false);
@@ -52,7 +51,7 @@ export function SendVideoButton({ video }: { video: VideoMeta }) {
       <Button variant="primary" size="lg" block icon="share" onClick={() => void send()} disabled={busy} data-testid="send-video">
         {busy ? t('working') : t('send_video')}
       </Button>
-      {video.bytes > EMAIL_LIMIT && <p className="text-xs text-slate-500 dark:text-slate-400">{t('video_email_limit')}</p>}
+      {video.bytes > EMAIL_VIDEO_LIMIT && <p className="text-xs text-slate-500 dark:text-slate-400">{t(hasNativeVideo() ? 'video_smaller_copy' : 'video_email_limit')}</p>}
     </div>
   );
 }

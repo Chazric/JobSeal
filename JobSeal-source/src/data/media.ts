@@ -134,11 +134,25 @@ export async function readVideo(file: File): Promise<RawImage & { durationSec: n
 interface JobSealVideoPlugin {
   record(): Promise<{ cancelled?: boolean; webPath?: string; format?: string }>;
   finish(o: { keepInPhotos: boolean }): Promise<{ kept: boolean }>;
+  shrink(o: { uri: string; maxBytes: number }): Promise<{ uri?: string }>;
 }
 
 const NativeVideo = registerPlugin<JobSealVideoPlugin>('JobSealVideo');
 
 export const hasNativeVideo = () => Capacitor.getPlatform() === 'ios';
+
+/** Email adds about a third to an attachment, and Gmail stops at 25 MB. */
+export const EMAIL_VIDEO_LIMIT = 16 * 1024 * 1024;
+
+/** The file to send: a smaller copy when the video is too big for email and iPhone can make one, else the same file. */
+export async function fitForEmail(uri: string, bytes: number): Promise<string> {
+  if (bytes <= EMAIL_VIDEO_LIMIT || !hasNativeVideo()) return uri;
+  try {
+    return (await NativeVideo.shrink({ uri, maxBytes: EMAIL_VIDEO_LIMIT })).uri ?? uri;
+  } catch {
+    return uri;
+  }
+}
 
 /**
  * Records HD video on iPhone and hands it to `save`. If `save` fails, the recording goes to Photos so it is not lost.

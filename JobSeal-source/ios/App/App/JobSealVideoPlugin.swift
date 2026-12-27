@@ -11,7 +11,8 @@ public class JobSealVideoPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerContr
     public let jsName = "JobSealVideo"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "record", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shrink", returnType: CAPPluginReturnPromise)
     ]
 
     private static let maxSeconds: TimeInterval = 300
@@ -115,6 +116,49 @@ public class JobSealVideoPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerContr
                 }
                 call.resolve(["kept": ok])
             })
+        }
+    }
+
+    /// Makes a copy no bigger than `maxBytes` under the same name, for email. Resolves without a `uri` when none fits.
+    @objc func shrink(_ call: CAPPluginCall) {
+        guard let uri = call.getString("uri"), let source = URL(string: uri), let maxBytes = call.getInt("maxBytes") else {
+            call.reject("uri and maxBytes are required")
+            return
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("jobseal_send", isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        } catch {
+            call.reject(error.localizedDescription)
+            return
+        }
+        let out = folder.appendingPathComponent(source.deletingPathExtension().lastPathComponent).appendingPathExtension("mp4")
+        fit(source, into: out, maxBytes: maxBytes, presets: [AVAssetExportPreset1280x720, AVAssetExportPreset960x540, AVAssetExportPreset640x480]) { ok in
+            call.resolve(ok ? ["uri": out.absoluteString] : [:])
+        }
+    }
+
+    private func fit(_ source: URL, into out: URL, maxBytes: Int, presets: [String], done: @escaping (Bool) -> Void) {
+        guard let preset = presets.first else {
+            done(false)
+            return
+        }
+        let next = { self.fit(source, into: out, maxBytes: maxBytes, presets: Array(presets.dropFirst()), done: done) }
+        guard let export = AVAssetExportSession(asset: AVURLAsset(url: source), presetName: preset) else {
+            next()
+            return
+        }
+        export.outputURL = out
+        export.outputFileType = .mp4
+        export.shouldOptimizeForNetworkUse = true
+        export.exportAsynchronously {
+            if export.status == .completed && JobSealVideoPlugin.size(out) <= maxBytes {
+                done(true)
+                return
+            }
+            try? FileManager.default.removeItem(at: out)
+            next()
         }
     }
 

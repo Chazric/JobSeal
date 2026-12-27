@@ -41,6 +41,11 @@ export const STRINGS = {
   share_report: ['Job Report', 'Rapport de travail', 'Informe del trabajo'],
   share_video: ['Job Video', 'Vidéo du travail', 'Video del trabajo'],
   send_video: ['Send video', 'Envoyer la vidéo', 'Enviar video'],
+  video_smaller_copy: [
+    'JobSeal sends a smaller copy so it fits in email. The original stays in this job. If a long video is still too big, use Messages or AirDrop.',
+    'JobSeal envoie une copie plus légère pour les courriels. L’original reste dans ce travail. Si une longue vidéo est encore trop lourde, utilisez Messages ou AirDrop.',
+    'JobSeal envía una copia más pequeña para que quepa en el correo. El original queda en este trabajo. Si un video largo sigue siendo muy grande, use Mensajes o AirDrop.',
+  ],
   video_email_limit: ['This may be too big for some email. Messages, AirDrop or a cloud drive work better.', 'Peut être trop lourde pour certains courriels. Préférez Messages, AirDrop ou un espace en ligne.', 'Puede ser demasiado grande para algunos correos. Mejor Mensajes, AirDrop o una nube.'],
   delete_video: ['Delete video', 'Supprimer la vidéo', 'Eliminar video'],
   videos: ['Videos', 'Vidéos', 'Videos'],
