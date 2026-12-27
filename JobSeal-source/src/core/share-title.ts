@@ -21,10 +21,10 @@ export function shareTitle(
   const work = job.templateId === 'general' ? '' : tl(getTemplate(job.templateId).name, o.lang);
   const customer = (job.customerName || job.sendInfo?.recipientName || '').trim().slice(0, 60);
   const day = new Date(job.createdAt).toLocaleDateString(LOCALE[o.lang], { year: 'numeric', month: 'short', day: 'numeric' });
-  const main = [heading, work, customer, day].filter(Boolean).join(' - ');
+  const main = [heading, job.ticketNo, work, customer, day].filter(Boolean).join(' - ');
   const company = o.companyName.trim();
   return {
     subject: company ? `${company}: ${main}` : main,
-    fileName: `${forFile([main, job.ticketNo, o.tag].join(' - '))}.${o.ext}`,
+    fileName: `${forFile([main, o.tag].join(' - '))}.${o.ext}`,
   };
 }
