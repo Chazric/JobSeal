@@ -82,7 +82,7 @@ function VolumeCalc() {
         <Field label={t('depth')} value={d} onChange={setD} inputMode="decimal" suffix={u.dep} />
       </div>
       <MaterialSelect value={mat} onChange={setMat} />
-      {res ? <Result items={[{ label: t('volume'), value: `${fmtNum(res.vol, lang)} ${u.vol}`, big: true }, { label: `${t('weight')} (${t(`mat_${mat}` as StrKey)})`, value: `≈ ${fmtNum(res.wt, lang)} ${u.wt}` }]} /> : <p className="text-sm text-slate-500">{t('invalid_input')}</p>}
+      {res ? <Result items={[{ label: t('volume'), value: `${fmtNum(res.vol, lang)} ${u.vol}`, big: true }, { label: `${t('weight')} (${t(`mat_${mat}` as StrKey)})`, value: `≈ ${fmtNum(res.wt, lang)} ${u.wt}` }]} /> : <p className="text-sm text-slate-600">{t('invalid_input')}</p>}
     </div>
   );
 }
@@ -106,7 +106,7 @@ function WeightCalc() {
       <Field label={mode === 'v2w' ? t('volume') : t('weight')} value={val} onChange={setVal} inputMode="decimal" suffix={mode === 'v2w' ? u.vol : u.wt} />
       <MaterialSelect value={mat} onChange={(v) => { setMat(v); setDens(''); }} />
       <Field label={`${t('density')} (${fmtNum(density(mat) / u.densToT, lang)} ${u.dens})`} value={dens} onChange={setDens} inputMode="decimal" suffix={u.dens} />
-      {Number.isFinite(out) ? <Result items={[{ label: mode === 'v2w' ? t('weight') : t('volume'), value: `${fmtNum(out, lang)} ${mode === 'v2w' ? u.wt : u.vol}`, big: true }]} /> : <p className="text-sm text-slate-500">{t('invalid_input')}</p>}
+      {Number.isFinite(out) ? <Result items={[{ label: mode === 'v2w' ? t('weight') : t('volume'), value: `${fmtNum(out, lang)} ${mode === 'v2w' ? u.wt : u.vol}`, big: true }]} /> : <p className="text-sm text-slate-600">{t('invalid_input')}</p>}
     </div>
   );
 }
@@ -124,7 +124,7 @@ function CoverageCalc() {
         <Field label={t('volume')} value={v} onChange={setV} inputMode="decimal" suffix={u.vol} />
         <Field label={t('depth')} value={d} onChange={setD} inputMode="decimal" suffix={u.dep} />
       </div>
-      {Number.isFinite(area) ? <Result items={[{ label: t('area'), value: `${fmtNum(area, lang, 0)} ${u.area}`, big: true }]} /> : <p className="text-sm text-slate-500">{t('invalid_input')}</p>}
+      {Number.isFinite(area) ? <Result items={[{ label: t('area'), value: `${fmtNum(area, lang, 0)} ${u.area}`, big: true }]} /> : <p className="text-sm text-slate-600">{t('invalid_input')}</p>}
     </div>
   );
 }
@@ -146,8 +146,8 @@ function LoadsCalc() {
         <Field label={t('payload')} value={pay} onChange={setPay} inputMode="decimal" suffix={u.wt} />
       </div>
       <MaterialSelect value={mat} onChange={setMat} />
-      {res ? <Result items={[{ label: t('loads'), value: String(res.loads), big: true }, { label: '', value: res.limitedBy === 'weight' ? t('limited_weight') : t('limited_volume') }]} /> : <p className="text-sm text-slate-500">{t('invalid_input')}</p>}
-      <p className="text-xs text-slate-500">{fmtNum(density(mat) / u.densToT, lang)} {u.dens}</p>
+      {res ? <Result items={[{ label: t('loads'), value: String(res.loads), big: true }, { label: '', value: res.limitedBy === 'weight' ? t('limited_weight') : t('limited_volume') }]} /> : <p className="text-sm text-slate-600">{t('invalid_input')}</p>}
+      <p className="text-xs text-slate-600">{fmtNum(density(mat) / u.densToT, lang)} {u.dens}</p>
     </div>
   );
 }
@@ -171,7 +171,7 @@ function DumpsterCalc() {
           ]}
         />
       ) : (
-        <p className="text-sm text-slate-500">{t('invalid_input')}</p>
+        <p className="text-sm text-slate-600">{t('invalid_input')}</p>
       )}
     </div>
   );
@@ -195,7 +195,7 @@ export function Tools() {
         <Card>
           <C key={calc} />
         </Card>
-        <p className="text-xs text-slate-500 dark:text-slate-400">{t('estimate_note')}</p>
+        <p className="text-xs text-slate-600 dark:text-slate-400">{t('estimate_note')}</p>
       </main>
     </>
   );

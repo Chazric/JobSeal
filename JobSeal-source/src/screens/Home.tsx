@@ -74,10 +74,10 @@ export function Home() {
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-sm font-medium leading-snug text-sky-100">{t('app_tagline')}</p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${offline ? 'bg-amber-400 text-navy-950' : 'bg-emerald-500 text-white'}`}>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${offline ? 'bg-amber-400 text-navy-950' : 'bg-emerald-500 text-white'}`}>
                 {offline ? 'OFFLINE MODE' : 'ONLINE'}
               </span>
-              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-100">
+              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-sky-100">
                 {SYNC_ENABLED ? `${pendingSyncCount} Pending Sync` : 'Saved on this phone'}
               </span>
             </div>
@@ -133,17 +133,17 @@ export function Home() {
         )}
 
         {/* DASHBOARD QUICK METRICS */}
-        <div className="grid grid-cols-3 gap-3">
-          <Card onClick={() => switchTab('jobs')}>
-            <p className="text-xs font-semibold text-slate-500">Active Jobs</p>
+        <div className="grid grid-cols-3 gap-2">
+          <Card className="!px-2.5" onClick={() => switchTab('jobs')}>
+            <p className="text-xs font-semibold text-slate-600">Active Jobs</p>
             <p className="text-2xl font-bold text-navy-900 dark:text-white">{activeCount}</p>
           </Card>
-          <Card onClick={() => switchTab('jobs')}>
-            <p className="text-xs font-semibold text-slate-500">Completed</p>
+          <Card className="!px-2.5" onClick={() => switchTab('jobs')}>
+            <p className="text-xs font-semibold text-slate-600">Completed</p>
             <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{completedCount}</p>
           </Card>
-          <Card onClick={() => switchTab('reports')}>
-            <p className="text-xs font-semibold text-slate-500">PDF Reports</p>
+          <Card className="!px-2.5" onClick={() => switchTab('reports')}>
+            <p className="text-xs font-semibold text-slate-600">PDF Reports</p>
             <p className="text-2xl font-bold text-brand dark:text-brand-light">{reportCount}</p>
           </Card>
         </div>

@@ -62,7 +62,7 @@ export function Button({ variant = 'secondary', size = 'md', icon, block, classN
       {...rest}
       className={`${v} ${s} ${block ? 'w-full' : ''} inline-flex items-center justify-center gap-2 rounded-2xl font-semibold disabled:opacity-50 transition-colors ${className}`}
     >
-      {icon && <Icon name={icon} className={size === 'xl' ? 'w-9 h-9' : 'w-6 h-6'} />}
+      {icon && <Icon name={icon} className={size === 'xl' ? 'w-9 h-9 shrink-0' : 'w-6 h-6 shrink-0'} />}
       {children}
     </button>
   );
@@ -107,7 +107,7 @@ export function Field({ label, value, onChange, onBlur, type = 'text', placehold
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
         />
-        {suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-500">{suffix}</span>}
+        {suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-600">{suffix}</span>}
       </div>
     </label>
   );
@@ -176,8 +176,8 @@ export function Header({ title, subtitle, onBack, right }: { title: string; subt
           </button>
         )}
         <div className="min-w-0 flex-1 px-1">
-          <h1 className="truncate text-xl font-bold">{title}</h1>
-          {subtitle && <p className="truncate text-sm text-sky-200">{subtitle}</p>}
+          <h1 className="break-words text-xl font-bold leading-tight">{title}</h1>
+          {subtitle && <p className="break-words text-sm text-sky-200">{subtitle}</p>}
         </div>
         {right}
       </div>
@@ -219,7 +219,7 @@ export function Section({ title, right, children }: { title: string; right?: Rea
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center text-slate-500 dark:border-navy-700 dark:text-slate-400">{children}</p>;
+  return <p className="rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center text-slate-600 dark:border-navy-700 dark:text-slate-400">{children}</p>;
 }
 
 export function usePreviewUrl(photoId: string | undefined): string | undefined {

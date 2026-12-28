@@ -48,10 +48,10 @@ function Shell() {
               type="button"
               onClick={() => switchTab(x.name)}
               aria-current={tab === x.name ? 'page' : undefined}
-              className={`flex min-h-[64px] flex-col items-center justify-center gap-1 text-[11px] font-semibold ${tab === x.name ? 'text-brand dark:text-brand-light' : 'text-slate-500 dark:text-slate-400'}`}
+              className={`flex min-h-[64px] flex-col items-center justify-center gap-1 text-[13px] font-semibold tracking-tight ${tab === x.name ? 'text-brand dark:text-brand-light' : 'text-slate-600 dark:text-slate-400'}`}
             >
               <Icon name={x.icon} className="h-6 w-6" />
-              <span className="truncate px-1">{t(x.label)}</span>
+              <span className="max-w-full truncate">{t(x.label)}</span>
             </button>
           ))}
         </div>

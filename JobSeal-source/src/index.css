@@ -6,6 +6,7 @@ html, body, #root { height: 100%; }
 body {
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+  font-size: 1.0625rem;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 .safe-top { padding-top: env(safe-area-inset-top); }

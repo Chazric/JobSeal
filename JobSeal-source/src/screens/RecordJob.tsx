@@ -453,14 +453,14 @@ export function RecordJob({ jobId }: { jobId: string }) {
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="font-bold text-navy-900 dark:text-white">{title}</p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+                          <p className="text-xs text-slate-600 dark:text-slate-400">{subtitle}</p>
                         </div>
                         {existing && <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">{count > 1 ? `${count} photos` : 'Saved'}</span>}
                       </div>
                       {existing ? (
                         <div className="space-y-2">
                           <Thumb photoId={existing.id} className="h-40 w-full rounded-xl" />
-                          <p className="font-mono text-[11px] text-slate-500">SHA-256 {shortHash(existing.sha256)}</p>
+                          <p className="font-mono text-xs text-slate-600">SHA-256 {shortHash(existing.sha256)}</p>
                           <Button size="md" block icon="camera" disabled={busy} onClick={() => setRetake(existing)}>
                             Retake {title}
                           </Button>
@@ -531,7 +531,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
                         Remove
                       </button>
                     </div>
-                    <p className="break-all font-mono text-[11px] text-slate-500">SHA-256 {v.sha256}</p>
+                    <p className="break-all font-mono text-xs text-slate-600">SHA-256 {v.sha256}</p>
                   </div>
                 ))}
                 {videos.length > 0 && (
@@ -795,7 +795,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
               </div>
 
               <Card className="space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Signing Role: {signRole} · Report Version v{job.reportCount + 1}
                 </p>
                 <Field
@@ -813,7 +813,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
                     <p className="font-bold text-emerald-700 dark:text-emerald-300">Technician Signed ✓</p>
                     <img src={job.technicianSignature.png} alt="Technician signature" className="h-20 rounded border bg-white" />
                     <p>{job.technicianSignature.signerName} · v{job.technicianSignature.reportVersion ?? 1}</p>
-                    <p className="font-mono text-[10px] text-slate-500">SHA-256 {shortHash(job.technicianSignature.sha256)}</p>
+                    <p className="font-mono text-xs text-slate-600">SHA-256 {shortHash(job.technicianSignature.sha256)}</p>
                   </Card>
                 )}
                 {job.customerSignature && (
@@ -821,7 +821,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
                     <p className="font-bold text-emerald-700 dark:text-emerald-300">Customer Signed ✓</p>
                     <img src={job.customerSignature.png} alt="Customer signature" className="h-20 rounded border bg-white" />
                     <p>{job.customerSignature.signerName} · v{job.customerSignature.reportVersion ?? 1}</p>
-                    <p className="font-mono text-[10px] text-slate-500">SHA-256 {shortHash(job.customerSignature.sha256)}</p>
+                    <p className="font-mono text-xs text-slate-600">SHA-256 {shortHash(job.customerSignature.sha256)}</p>
                   </Card>
                 )}
               </div>
@@ -871,7 +871,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
                       {latestRec.fileName} · {fmtBytes(latestRec.bytes)} · ECDSA Signed
                     </p>
                   </div>
-                  <p className="break-all font-mono text-[11px] text-slate-500">PDF SHA-256: {latestRec.sha256}</p>
+                  <p className="break-all font-mono text-xs text-slate-600">PDF SHA-256: {latestRec.sha256}</p>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
                     {!SYNC_ENABLED
                       ? 'Saved on this phone'

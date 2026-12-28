@@ -67,7 +67,7 @@ export function SettingsScreen() {
         </Section>
         <Section title={t('backup')}>
           <Card className="space-y-3">
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t('backup_note')}</p>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{t('backup_note')}</p>
             <Button block icon="download" disabled={busy} onClick={async () => {
               setBusy(true);
               try {
@@ -87,7 +87,7 @@ export function SettingsScreen() {
         </Section>
         <Section title={t('help_legal')}>
           <Card className="space-y-3">
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t('support_reply')} {SUPPORT_EMAIL}</p>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{t('support_reply')} {SUPPORT_EMAIL}</p>
             <Button block onClick={() => { window.location.href = supportMailto(APP_VERSION); }} data-testid="contact-support">{t('contact_support')}</Button>
             <Button block onClick={() => openUrl(SUPPORT_URL)} data-testid="support-page">{t('support_page')}</Button>
             <div className="flex gap-4">
@@ -101,7 +101,7 @@ export function SettingsScreen() {
             <img src="./icon-256.png" alt="" className="h-14 w-14 rounded-xl" />
             <div>
               <p className="font-bold text-navy-900 dark:text-white">JobSeal {APP_VERSION}</p>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{t('local_only')}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-400">{t('local_only')}</p>
             </div>
           </Card>
         </Section>

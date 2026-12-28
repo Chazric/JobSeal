@@ -27,7 +27,7 @@ export function TradeButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       data-testid="pick-trade"
-      className="relative block h-56 w-full overflow-hidden rounded-3xl border-2 border-brand bg-navy-950 text-left text-white shadow-xl shadow-brand/30 transition-transform active:scale-[0.98]"
+      className="relative block h-72 w-full overflow-hidden rounded-3xl border-2 border-brand bg-navy-950 text-left text-white shadow-xl shadow-brand/30 transition-transform active:scale-[0.98]"
     >
       <img src="./trades.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
       {!still && (
@@ -46,18 +46,18 @@ export function TradeButton({ onClick }: { onClick: () => void }) {
           onTimeUpdate={(e) => setClip(Math.min(CLIPS.length - 1, Math.floor(e.currentTarget.currentTime / CLIP_SECONDS)))}
         />
       )}
-      <span className="absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/30 to-transparent" />
-      <span aria-hidden="true" className="absolute left-3 top-3 rounded-full bg-navy-950/75 px-3 py-1 text-xs font-bold">
+      <span className="absolute inset-0 bg-gradient-to-t from-navy-950 from-30% via-navy-950/60 via-60% to-transparent" />
+      <span aria-hidden="true" className="absolute left-3 top-3 rounded-full bg-navy-950/85 px-4 py-1.5 text-lg font-bold leading-snug">
         {tl(getTemplate(CLIPS[clip]).name, lang)}
       </span>
-      <span className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3">
-        <span className="min-w-0">
-          <span className="block text-4xl font-black uppercase leading-none tracking-tight">{t('pick_trade')}</span>
-          <span className="mt-2 block text-xs font-semibold leading-snug text-sky-100">{t('pick_trade_list')}</span>
+      <span className="absolute inset-x-4 bottom-4 block">
+        <span className="flex items-center justify-between gap-3">
+          <span className="text-4xl font-black uppercase leading-none tracking-tight">{t('pick_trade')}</span>
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand">
+            <Icon name="forward" className="h-7 w-7" />
+          </span>
         </span>
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand">
-          <Icon name="forward" className="h-7 w-7" />
-        </span>
+        <span className="mt-2 block text-lg font-semibold leading-snug text-white">{t('pick_trade_list')}</span>
       </span>
     </button>
   );

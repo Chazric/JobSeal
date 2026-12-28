@@ -213,7 +213,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
       <main className="space-y-7 p-4 pb-10">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={job.status} />
-          <span className="text-xs text-slate-500 dark:text-slate-400">{t('local_only')}</span>
+          <span className="text-xs text-slate-600 dark:text-slate-400">{t('local_only')}</span>
         </div>
         {outdated && <p className="rounded-xl bg-amber-100 p-3 text-sm font-semibold text-amber-900 dark:bg-amber-900/50 dark:text-amber-100">{t('report_outdated')}</p>}
 
@@ -240,10 +240,10 @@ export function JobDetail({ jobId }: { jobId: string }) {
               {t('upload_video')}
             </Button>
           </div>
-          {photos && photos.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{t('photos_tip')}</p>}
+          {photos && photos.length === 0 && <p className="text-sm text-slate-600 dark:text-slate-400">{t('photos_tip')}</p>}
           {STAGES.filter((s) => photos?.some((p) => p.stage === s)).map((s) => (
             <div key={s}>
-              <p className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-500">{t(`stage_${s}` as StrKey)}</p>
+              <p className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-600">{t(`stage_${s}` as StrKey)}</p>
               <div className="grid grid-cols-3 gap-2">
                 {photos!.filter((p) => p.stage === s).map((p) => (
                   <button key={p.id} type="button" onClick={() => setViewing(p)} className="relative aspect-square overflow-hidden rounded-xl" aria-label={`${t(`stage_${s}` as StrKey)} ${fmtDateTime(p.capturedAt, lang)}`}>
@@ -256,14 +256,14 @@ export function JobDetail({ jobId }: { jobId: string }) {
           ))}
           {!!videos?.length && (
             <div className="space-y-3">
-              <p className="text-sm font-bold uppercase tracking-wide text-slate-500">{t('videos')}</p>
+              <p className="text-sm font-bold uppercase tracking-wide text-slate-600">{t('videos')}</p>
               {videos.map((v) => (
                 <Card key={v.id} className="space-y-2">
                   <VideoPreview video={v} />
                   <p className="text-sm font-semibold dark:text-white">
                     {t(v.source === 'import' ? 'video_uploaded' : 'video_recorded')} · {fmtDateTime(v.capturedAt, lang)}
                   </p>
-                  <p className="text-xs text-slate-500">{v.durationSec}s · {fmtBytes(v.bytes)} · SHA-256 {shortHash(v.sha256)}</p>
+                  <p className="text-xs text-slate-600">{v.durationSec}s · {fmtBytes(v.bytes)} · SHA-256 {shortHash(v.sha256)}</p>
                   <SendVideoButton video={v} />
                   <Button variant="ghost" icon="trash" onClick={async () => { if (window.confirm(t('confirm_delete_video'))) await deleteVideo(v); }}>
                     {t('delete_video')}
@@ -306,11 +306,11 @@ export function JobDetail({ jobId }: { jobId: string }) {
             <TextArea label={t('notes')} value={form.notes} onChange={set('notes')} onBlur={saveField('notes')} />
             <div className="grid grid-cols-2 gap-3 pt-1 text-sm">
               <div>
-                <p className="font-semibold text-slate-500">{t('arrival')}</p>
+                <p className="font-semibold text-slate-600">{t('arrival')}</p>
                 {job.arrivalAt ? <p className="dark:text-white">{fmtDateTime(job.arrivalAt, lang)}</p> : <Button icon="clock" onClick={() => updateJob(job.id, { arrivalAt: Date.now() }, 'arrived')}>{t('mark_arrived')}</Button>}
               </div>
               <div>
-                <p className="font-semibold text-slate-500">{t('completion')}</p>
+                <p className="font-semibold text-slate-600">{t('completion')}</p>
                 <p className="dark:text-white">{fmtDateTime(job.completedAt, lang)}</p>
               </div>
             </div>
@@ -337,7 +337,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
             <Card className="space-y-2">
               <img src={job.signature.png} alt={t('signature')} className="h-28 rounded-xl bg-white" />
               <p className="font-semibold dark:text-white">{t('signed_by')}: {job.signature.signerName}</p>
-              <p className="text-xs text-slate-500">{fmtDateTime(job.signature.signedAt, lang)} · SHA-256 {shortHash(job.signature.sha256)}</p>
+              <p className="text-xs text-slate-600">{fmtDateTime(job.signature.signedAt, lang)} · SHA-256 {shortHash(job.signature.sha256)}</p>
               <Button variant="ghost" onClick={() => updateJob(job.id, { signature: undefined }, 'signature_removed')}>{t('remove_signature')}</Button>
             </Card>
           ) : (
@@ -376,7 +376,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
               {events?.map((e) => (
                 <div key={e.seq} className="border-b border-slate-100 pb-1 dark:border-navy-800">
                   <p className="font-semibold text-navy-900 dark:text-white">{fmtDateTime(e.at, lang)} · {e.type}</p>
-                  <p className="break-all font-mono text-[10px] text-slate-500">{e.detail}</p>
+                  <p className="break-all font-mono text-xs text-slate-600">{e.detail}</p>
                 </div>
               ))}
             </Card>
@@ -418,8 +418,8 @@ function PhotoSheet({ photo, onClose }: { photo: PhotoMeta; onClose: () => void 
             </a>
           )}
           <p><b>{photo.source === 'camera' ? t('source_camera') : t('source_import')}</b> · {photo.width}×{photo.height} · {fmtBytes(photo.bytes)}</p>
-          {photo.source === 'import' && <p className="text-xs text-slate-500">{t('import_note')}</p>}
-          <p className="break-all font-mono text-[11px]"><b>SHA-256</b> {photo.sha256}</p>
+          {photo.source === 'import' && <p className="text-xs text-slate-600">{t('import_note')}</p>}
+          <p className="break-all font-mono text-xs"><b>SHA-256</b> {photo.sha256}</p>
         </Card>
         <Field label={t('caption')} value={caption} onChange={setCaption} onBlur={() => caption !== photo.caption && setPhotoCaption(photo, caption)} />
         <Button variant="danger" icon="trash" block onClick={async () => { if (window.confirm(t('confirm_delete_photo'))) { await deletePhoto(photo); onClose(); } }}>

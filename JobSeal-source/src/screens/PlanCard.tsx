@@ -71,8 +71,8 @@ export function PlanCard() {
     const amount = new Intl.NumberFormat(lang, { style: 'currency', currency: p.currency.toUpperCase() }).format(p.amount / 100);
     return ` · ${amount}${per}`;
   };
-  const muted = 'text-sm text-slate-500 dark:text-slate-400';
-  const small = 'text-xs text-slate-500 dark:text-slate-400';
+  const muted = 'text-sm text-slate-600 dark:text-slate-400';
+  const small = 'text-xs text-slate-600 dark:text-slate-400';
   const link = 'text-xs font-semibold text-blue-600 underline dark:text-blue-400';
   const storeReady = Array.isArray(products) && products.length > 0;
 
@@ -152,7 +152,7 @@ export function PlanCard() {
 
       {plan.license && plan.source === 'stripe' && (
         <div className="space-y-1">
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('license_code')}</p>
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{t('license_code')}</p>
           <div className="flex items-center gap-2">
             <code className="min-w-0 flex-1 break-all rounded-lg bg-slate-100 p-2 text-xs dark:bg-navy-800 dark:text-white">{plan.license}</code>
             <Button onClick={() => navigator.clipboard?.writeText(plan.license!).then(() => toast(t('copied')), () => undefined)}>{t('copy')}</Button>

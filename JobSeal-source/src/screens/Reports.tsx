@@ -54,7 +54,7 @@ export function ReportCard({ rec, showTicket = true }: { rec: ReportRecord; show
             {showTicket && <p className="font-mono text-sm font-bold text-brand dark:text-brand-light">{rec.ticketNo}</p>}
             {SYNC_ENABLED && rec.syncStatus && (
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase ${
                   rec.syncStatus === 'synced'
                     ? 'bg-emerald-100 text-emerald-800'
                     : rec.syncStatus === 'failed'
@@ -69,9 +69,9 @@ export function ReportCard({ rec, showTicket = true }: { rec: ReportRecord; show
           <p className="font-semibold text-navy-900 dark:text-white">
             {t('version')} {rec.version} · {fmtBytes(rec.bytes)}
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{fmtDateTime(rec.createdAt, lang)}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-400">{fmtDateTime(rec.createdAt, lang)}</p>
           {destLabel && <p className="text-xs font-medium text-sky-700 dark:text-sky-300">Recipient: {destLabel}</p>}
-          <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="font-mono text-xs text-slate-600 dark:text-slate-400">
             SHA-256 {shortHash(rec.sha256)}{rec.manifest ? ' · ECDSA Signed' : ''}
           </p>
           {rec.sharedAt && (
@@ -178,7 +178,7 @@ export function Reports() {
             <div className="flex-1 space-y-3">
               <div>
                 <p className="font-bold text-navy-900 dark:text-white">{t('verify_pdf')}</p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{t('verify_pdf_sub')}</p>
+                <p className="text-sm text-slate-600 dark:text-slate-400">{t('verify_pdf_sub')}</p>
               </div>
               <Button onClick={() => input.current?.click()} icon="file">
                 {t('verify_pdf')}
@@ -206,7 +206,7 @@ export function Reports() {
                       ? `${t('pdf_match')} ${check.match.ticketNo} v${check.match.version} (${fmtDateTime(check.match.createdAt, lang)})${check.manifestOk ? ' · ECDSA Signature Verified' : ''}`
                       : t('pdf_nomatch')}
                   </p>
-                  <p className="break-all font-mono text-[11px]">
+                  <p className="break-all font-mono text-xs">
                     {check.name} · {check.hash}
                   </p>
                 </div>

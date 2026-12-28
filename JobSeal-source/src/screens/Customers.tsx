@@ -74,9 +74,9 @@ export function Customers() {
           {customers?.map((c) => (
             <Card key={c.id} onClick={() => setEdit(c)}>
               <p className="text-lg font-semibold text-navy-900 dark:text-white">{c.name}</p>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{[c.phone, c.email].filter(Boolean).join(' · ')}</p>
-              {c.address && <p className="text-sm text-slate-500 dark:text-slate-400">{c.address}</p>}
-              <p className="text-xs text-slate-500">{counts?.[c.id] ?? 0} {t('jobs_count')}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-400">{[c.phone, c.email].filter(Boolean).join(' · ')}</p>
+              {c.address && <p className="text-sm text-slate-600 dark:text-slate-400">{c.address}</p>}
+              <p className="text-xs text-slate-600">{counts?.[c.id] ?? 0} {t('jobs_count')}</p>
             </Card>
           ))}
         </div>

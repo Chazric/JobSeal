@@ -16,9 +16,9 @@ export function JobRow({ job }: { job: Job }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-mono text-sm font-bold text-brand dark:text-brand-light">{job.ticketNo}</p>
-          <p className="truncate text-lg font-semibold text-navy-900 dark:text-white">{job.customerName || tl(getTemplate(job.templateId).name, lang)}</p>
-          {job.siteAddress && <p className="truncate text-sm text-slate-500 dark:text-slate-400">{job.siteAddress}</p>}
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="break-words text-lg font-semibold text-navy-900 dark:text-white">{job.customerName || tl(getTemplate(job.templateId).name, lang)}</p>
+          {job.siteAddress && <p className="break-words text-sm text-slate-600 dark:text-slate-400">{job.siteAddress}</p>}
+          <p className="text-xs text-slate-600 dark:text-slate-400">
             {fmtDateTime(job.updatedAt, lang)} · {count ?? 0} {t('photos').toLowerCase()}
           </p>
         </div>

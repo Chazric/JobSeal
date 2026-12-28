@@ -51,7 +51,7 @@ export function SendVideoButton({ video }: { video: VideoMeta }) {
       <Button variant="primary" size="lg" block icon="share" onClick={() => void send()} disabled={busy} data-testid="send-video">
         {busy ? t('working') : t('send_video')}
       </Button>
-      {video.bytes > EMAIL_VIDEO_LIMIT && <p className="text-xs text-slate-500 dark:text-slate-400">{t(hasNativeVideo() ? 'video_smaller_copy' : 'video_email_limit')}</p>}
+      {video.bytes > EMAIL_VIDEO_LIMIT && <p className="text-xs text-slate-600 dark:text-slate-400">{t(hasNativeVideo() ? 'video_smaller_copy' : 'video_email_limit')}</p>}
     </div>
   );
 }
