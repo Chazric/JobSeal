@@ -12,9 +12,9 @@ export const STRINGS = {
   settings: ['Settings', 'Réglages', 'Ajustes'],
   pick_trade: ['Pick Trade', 'Choisir le métier', 'Elegir oficio'],
   pick_trade_list: [
-    'Dump trucks, dumpsters, gravel, construction, solar, cleaning, landscaping, equipment, produce',
-    'Camions-bennes, bennes, gravier, construction, solaire, nettoyage, paysagisme, matériel, fruits et légumes',
-    'Volquetes, contenedores, grava, construcción, solar, limpieza, jardinería, equipos, frutas y verduras',
+    'Dump trucks, dumpsters, gravel, lumber, construction, solar, cleaning, landscaping, equipment, produce',
+    'Camions-bennes, bennes, gravier, bois, construction, solaire, nettoyage, paysagisme, matériel, fruits et légumes',
+    'Volquetes, contenedores, grava, madera, construcción, solar, limpieza, jardinería, equipos, frutas y verduras',
   ],
   choose_template: ['What kind of job?', 'Quel type de travail ?', '¿Qué tipo de trabajo?'],
   recent_jobs: ['Recent jobs', 'Travaux récents', 'Trabajos recientes'],

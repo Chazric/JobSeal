@@ -44,6 +44,16 @@ export const TEMPLATES: Template[] = [
       SITE_AFTER],
   },
   {
+    id: 'lumber', name: ['Lumber delivery', 'Livraison de bois', 'Entrega de madera'], quantity: true, defaultUnit: 'bundle',
+    checklist: [SITE_BEFORE, EXISTING_DAMAGE,
+      C('order_matches', 'Sizes, grade and count match the order', 'Dimensions, qualité et quantité conformes à la commande', 'Medidas, grado y cantidad coinciden con el pedido'),
+      C('lumber_condition', 'Lumber condition photographed (wet, warped, split)', 'État du bois photographié (humide, gauchi, fendu)', 'Estado de la madera fotografiado (mojada, torcida, rajada)'),
+      C('drop_location', 'Drop location confirmed with customer', 'Emplacement de déchargement confirmé', 'Lugar de descarga confirmado'),
+      C('stack_photo', 'Delivered stack photographed', 'Pile livrée photographiée', 'Pila entregada fotografiada'),
+      C('delivery_ticket', 'Invoice or delivery ticket photographed', 'Facture ou bon de livraison photographié', 'Factura o nota de entrega fotografiada'),
+      SITE_AFTER],
+  },
+  {
     id: 'construction', name: ['Construction / subcontract work', 'Travaux de construction / sous-traitance', 'Construcción / subcontrato'], quantity: true, defaultUnit: 'unit',
     checklist: [SITE_BEFORE, EXISTING_DAMAGE,
       C('scope_complete', 'Scope of work completed', 'Travaux prévus terminés', 'Alcance del trabajo completado'),
@@ -107,4 +117,4 @@ export function getTemplate(id: string): Template {
   return TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[TEMPLATES.length - 1];
 }
 
-export const QTY_UNITS = ['yd3', 'm3', 'ton', 't', 'load', 'h', 'unit', 'case', 'pallet', 'lb', 'kg', 'ft2', 'm2'];
+export const QTY_UNITS = ['yd3', 'm3', 'ton', 't', 'load', 'h', 'unit', 'case', 'pallet', 'bundle', 'bd ft', 'pc', 'lb', 'kg', 'ft2', 'm2'];
