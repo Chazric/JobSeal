@@ -6,7 +6,7 @@ import { fmtBytes, fmtDateTime, shortHash } from '../core/format';
 import { sha256 } from '../core/hash';
 import { verifyReportManifest } from '../core/manifest';
 import { findReportByHash, markReportShared } from '../data/repo';
-import { copyText, shareReport } from '../data/share';
+import { copyText, openReport, shareReport } from '../data/share';
 import { SYNC_ENABLED } from '../data/sync';
 import { Button, Card, Chip, Empty, Field, Header, Icon, Section } from '../ui/kit';
 import { useApp } from '../ui/store';
@@ -29,10 +29,14 @@ export function ReportCard({ rec, showTicket = true }: { rec: ReportRecord; show
   };
 
   const printPdf = async () => {
-    const data = await db.reportData.get(rec.id);
-    if (!data) return;
-    const url = URL.createObjectURL(new Blob([data.pdf], { type: 'application/pdf' }));
-    window.open(url, '_blank');
+    setBusy(true);
+    try {
+      await openReport(rec, lang);
+    } catch (e) {
+      toast(`${t('err_generic')}: ${(e as Error).message}`, 'err');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const emailRecipient = async () => {
@@ -90,7 +94,7 @@ export function ReportCard({ rec, showTicket = true }: { rec: ReportRecord; show
             Email
           </Button>
         )}
-        <Button variant="secondary" icon="printer" onClick={() => void printPdf()}>
+        <Button variant="secondary" icon="printer" onClick={() => void printPdf()} disabled={busy}>
           Open / Print
         </Button>
       </div>

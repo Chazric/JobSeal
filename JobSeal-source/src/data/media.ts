@@ -4,6 +4,7 @@ import { Geolocation } from '@capacitor/geolocation';
 import type { GpsFix, GpsStatus } from '../core/types';
 
 export const isNative = () => Capacitor.isNativePlatform();
+export const isIos = () => Capacitor.getPlatform() === 'ios';
 
 export interface RawImage {
   bytes: ArrayBuffer;
@@ -139,7 +140,7 @@ interface JobSealVideoPlugin {
 
 const NativeVideo = registerPlugin<JobSealVideoPlugin>('JobSealVideo');
 
-export const hasNativeVideo = () => Capacitor.getPlatform() === 'ios';
+export const hasNativeVideo = isIos;
 
 /** Email adds about a third to an attachment, and Gmail stops at 25 MB. */
 export const EMAIL_VIDEO_LIMIT = 16 * 1024 * 1024;

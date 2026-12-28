@@ -1,9 +1,12 @@
+import { registerPlugin } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { shareTitle } from '../core/share-title';
 import type { Lang, ReportRecord, VideoMeta } from '../core/types';
 import { db } from './db';
-import { fitForEmail, isNative } from './media';
+import { fitForEmail, isIos, isNative } from './media';
+
+const NativePdf = registerPlugin<{ open(o: { uri: string }): Promise<void> }>('JobSealPdf');
 
 export function toBase64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
@@ -30,17 +33,22 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/** Saves a temporary copy and resolves to its location. */
+async function writeTemp(data: ArrayBuffer, path: string): Promise<string> {
+  // Videos are large, so they cross to the native side in pieces. Base64 pieces must be a multiple of 3 bytes.
+  const piece = 3 * 1024 * 1024;
+  const directory = Directory.Cache;
+  const { uri } = await Filesystem.writeFile({ path, data: toBase64(data.slice(0, piece)), directory });
+  for (let at = piece; at < data.byteLength; at += piece) {
+    await Filesystem.appendFile({ path, data: toBase64(data.slice(at, at + piece)), directory });
+  }
+  return uri;
+}
+
 /** Shares a file via the OS share sheet. Resolves true if the share completed. */
 export async function shareFile(data: ArrayBuffer, fileName: string, mime: string, title: string): Promise<boolean> {
   if (isNative()) {
-    // Videos are large, so they cross to the native side in pieces. Base64 pieces must be a multiple of 3 bytes.
-    const piece = 3 * 1024 * 1024;
-    const path = fileName;
-    const directory = Directory.Cache;
-    const { uri } = await Filesystem.writeFile({ path, data: toBase64(data.slice(0, piece)), directory });
-    for (let at = piece; at < data.byteLength; at += piece) {
-      await Filesystem.appendFile({ path, data: toBase64(data.slice(at, at + piece)), directory });
-    }
+    const uri = await writeTemp(data, fileName);
     const file = mime.startsWith('video/') ? await fitForEmail(uri, data.byteLength) : uri;
     try {
       await Share.share({ title, files: [file], dialogTitle: title });
@@ -71,12 +79,30 @@ export async function shareFile(data: ArrayBuffer, fileName: string, mime: strin
   return true;
 }
 
-export async function shareReport(rec: ReportRecord, pdf: ArrayBuffer, lang: Lang): Promise<boolean> {
+async function reportTitle(rec: ReportRecord, lang: Lang): Promise<{ subject: string; fileName: string }> {
   const job = await db.jobs.get(rec.jobId);
-  if (!job) return shareFile(pdf, rec.fileName, 'application/pdf', rec.fileName);
+  if (!job) return { subject: rec.fileName, fileName: rec.fileName };
   const photos = await db.photos.where('jobId').equals(rec.jobId).count();
-  const { subject, fileName } = shareTitle(job, photos ? 'share_photo_report' : 'share_report', { lang, tag: `v${rec.version}`, ext: 'pdf' });
+  return shareTitle(job, photos ? 'share_photo_report' : 'share_report', { lang, tag: `v${rec.version}`, ext: 'pdf' });
+}
+
+export async function shareReport(rec: ReportRecord, pdf: ArrayBuffer, lang: Lang): Promise<boolean> {
+  const { subject, fileName } = await reportTitle(rec, lang);
   return shareFile(pdf, fileName, 'application/pdf', subject);
+}
+
+/** Opens a saved report to read or print. Android has no built-in viewer, so its share sheet offers the PDF apps. */
+export async function openReport(rec: ReportRecord, lang: Lang): Promise<void> {
+  const data = await db.reportData.get(rec.id);
+  if (!data) throw new Error('missing');
+  if (isIos()) {
+    const { fileName } = await reportTitle(rec, lang);
+    await NativePdf.open({ uri: await writeTemp(data.pdf, fileName) });
+  } else if (isNative()) {
+    await shareReport(rec, data.pdf, lang);
+  } else {
+    window.open(URL.createObjectURL(new Blob([data.pdf], { type: 'application/pdf' })), '_blank');
+  }
 }
 
 /** Resolves to the name the video was sent under, or null if sharing was cancelled. */

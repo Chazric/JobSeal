@@ -16,7 +16,7 @@ import {
 } from '../data/repo';
 import { captureNative, getGps, hasNativeVideo, isNative, makePreview, MediaError, readFile, readVideo, recordVideoNative } from '../data/media';
 import { buildReportPdf } from '../data/report';
-import { copyText, shareReport } from '../data/share';
+import { copyText, openReport, shareReport } from '../data/share';
 import { SYNC_ENABLED } from '../data/sync';
 import { startVoiceCapture, type VoiceRecorderSession } from '../data/voice';
 import { formatStructuredReport } from '../core/aiReport';
@@ -398,20 +398,13 @@ export function RecordJob({ jobId }: { jobId: string }) {
 
   const handlePrintPdf = async () => {
     if (!latestRec) return;
-    const data = await db.reportData.get(latestRec.id);
-    if (!data) return;
-    const url = URL.createObjectURL(new Blob([data.pdf], { type: 'application/pdf' }));
-    const w = window.open(url, '_blank');
-    if (w) {
-      w.addEventListener('load', () => {
-        try {
-          w.print();
-        } catch {
-          /* ignore */
-        }
-      });
-    } else {
-      window.print();
+    setBusy(true);
+    try {
+      await openReport(latestRec, lang);
+    } catch (e) {
+      toast(`${t('err_generic')}: ${(e as Error).message}`, 'err');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -886,7 +879,7 @@ export function RecordJob({ jobId }: { jobId: string }) {
                     <Button variant="secondary" icon="send" disabled={busy} onClick={() => void handleEmailRecipient()}>
                       Email Recipient
                     </Button>
-                    <Button variant="secondary" icon="printer" onClick={() => void handlePrintPdf()}>
+                    <Button variant="secondary" icon="printer" onClick={() => void handlePrintPdf()} disabled={busy}>
                       Print PDF
                     </Button>
                   </div>
