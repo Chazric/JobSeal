@@ -19,22 +19,29 @@ const TABS: { name: TabName; icon: IconName; label: StrKey }[] = [
 ];
 
 function Shell() {
-  const { route, tab, switchTab, t, ready, toastMsg } = useApp();
+  const { route, under, tab, switchTab, t, ready, toastMsg } = useApp();
   if (!ready) return null;
+  const shown = under ?? route;
   let screen;
-  switch (route.name) {
-    case 'record': screen = <RecordJob key={route.jobId} jobId={route.jobId} />; break;
-    case 'job': screen = <JobDetail key={route.jobId} jobId={route.jobId} />; break;
+  switch (shown.name) {
+    case 'record': screen = <RecordJob key={shown.jobId} jobId={shown.jobId} />; break;
+    case 'job': screen = <JobDetail key={shown.jobId} jobId={shown.jobId} />; break;
     case 'jobs': screen = <Jobs />; break;
     case 'reports': screen = <Reports />; break;
-    case 'tools': screen = <Tools />; break;
     case 'customers': screen = <Customers />; break;
     case 'settings': screen = <SettingsScreen />; break;
     default: screen = <Home />;
   }
   return (
     <div className="flex h-full flex-col bg-slate-100 dark:bg-navy-950">
-      <div className="flex-1 overflow-y-auto">{screen}</div>
+      <div className="relative min-h-0 flex-1">
+        <div className={`h-full overflow-y-auto ${under ? 'invisible' : ''}`}>{screen}</div>
+        {route.name === 'tools' && (
+          <div className="absolute inset-0 overflow-y-auto bg-slate-100 dark:bg-navy-950">
+            <Tools />
+          </div>
+        )}
+      </div>
       {toastMsg && (
         <div role="status" className={`fixed inset-x-4 bottom-24 z-50 rounded-2xl p-4 text-center font-semibold text-white shadow-xl ${toastMsg.kind === 'err' ? 'bg-red-600' : 'bg-emerald-600'}`}>
           {toastMsg.msg}

@@ -167,14 +167,15 @@ export function StatusBadge({ status }: { status: JobStatus }) {
   return <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${STATUS_CLS[status]}`}>{t(`status_${status}` as StrKey)}</span>;
 }
 
-export function Header({ title, subtitle, onBack, right }: { title: string; subtitle?: string; onBack?: () => void; right?: ReactNode }) {
+export function Header({ title, subtitle, onBack, backLabel, right }: { title: string; subtitle?: string; onBack?: () => void; backLabel?: boolean; right?: ReactNode }) {
   const { t } = useApp();
   return (
     <header className="safe-top sticky top-0 z-20 bg-navy-900 text-white shadow-md">
       <div className="flex min-h-[60px] items-center gap-2 px-3">
         {onBack && (
-          <button type="button" onClick={onBack} aria-label={t('back')} className="flex h-12 w-12 items-center justify-center rounded-xl active:bg-navy-700">
+          <button type="button" onClick={onBack} aria-label={t('back')} className={`flex h-12 items-center justify-center rounded-xl active:bg-navy-700 ${backLabel ? 'pr-2 text-lg font-semibold' : 'w-12'}`}>
             <Icon name="back" className="w-7 h-7" />
+            {backLabel && t('back')}
           </button>
         )}
         <div className="min-w-0 flex-1 px-1">

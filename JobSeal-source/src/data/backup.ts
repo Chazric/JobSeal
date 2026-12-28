@@ -43,6 +43,8 @@ export async function importBackup(data: ArrayBuffer): Promise<number> {
         await db.audit.bulkAdd(fresh.map((r) => { const copy = { ...r }; delete copy.seq; return copy; }) as never[]);
       } else if (name === 'kv') {
         if (!(await db.kv.get('settings'))) await db.kv.bulkPut(restored as never[]);
+        const calcs = restored.find((r) => r.key === 'customCalcs');
+        if (calcs && !(await db.kv.get('customCalcs'))) await db.kv.put(calcs as never);
       } else {
         await db.table(name).bulkPut(restored);
       }

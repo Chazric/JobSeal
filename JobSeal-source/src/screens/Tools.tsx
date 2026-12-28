@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MATERIALS, DUMPSTER_SIZES_YD3, circleVolumeM3, coverageM2, dumpsterFill, loadsNeeded, rectVolumeM3, volumeFromWeightM3, weightTonnes } from '../core/calc';
 import { M3_PER_YD3, M_PER_FT, M_PER_IN, M2_PER_FT2, T_PER_SHORT_TON, parseNum } from '../core/units';
 import { fmtNum } from '../core/format';
+import { newId } from '../core/hash';
+import { emptyLine, getCustomCalcs, isBlankCalc, saveCustomCalcs, type CustomCalc } from '../data/custom-calcs';
 import type { StrKey } from '../core/i18n';
 import { Button, Card, Chip, Field, Header, Select } from '../ui/kit';
 import { useApp } from '../ui/store';
+import { CustomCalcForm } from './CustomCalc';
 
 type CalcId = 'volume' | 'weight' | 'coverage' | 'loads' | 'dumpster';
 const CALCS: CalcId[] = ['volume', 'weight', 'coverage', 'loads', 'dumpster'];
@@ -29,15 +32,16 @@ function useUnits() {
   };
 }
 
-function Result({ items }: { items: { label: string; value: string; big?: boolean }[] }) {
+export function Result({ title, items }: { title?: string; items: { label: string; value: string; big?: boolean }[] }) {
   const { t } = useApp();
   const [copied, setCopied] = useState(false);
-  const text = items.map((i) => `${i.label}: ${i.value}`).join('\n');
+  const text = [...(title ? [title] : []), ...items.map((i) => `${i.label}: ${i.value}`)].join('\n');
+  useEffect(() => setCopied(false), [text]);
   return (
     <div className="space-y-2 rounded-2xl bg-navy-900 p-4 text-white" aria-live="polite" data-testid="calc-result">
-      {items.map((i) => (
-        <div key={i.label} className="flex items-baseline justify-between gap-3">
-          <span className="text-sm text-sky-200">{i.label}</span>
+      {items.map((i, k) => (
+        <div key={k} className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 break-words text-sm text-sky-200">{i.label}</span>
           <span className={i.big ? 'text-3xl font-bold' : 'text-lg font-semibold'}>{i.value}</span>
         </div>
       ))}
@@ -177,25 +181,64 @@ function DumpsterCalc() {
   );
 }
 
+const BUILT_IN = { volume: VolumeCalc, weight: WeightCalc, coverage: CoverageCalc, loads: LoadsCalc, dumpster: DumpsterCalc };
+
 export function Tools() {
-  const { t } = useApp();
-  const [calc, setCalc] = useState<CalcId>('volume');
-  const C = { volume: VolumeCalc, weight: WeightCalc, coverage: CoverageCalc, loads: LoadsCalc, dumpster: DumpsterCalc }[calc];
+  const { t, back } = useApp();
+  const [calc, setCalc] = useState<string>('volume');
+  const [own, setOwn] = useState<CustomCalc[] | null>(null);
+  useEffect(() => {
+    getCustomCalcs().then(setOwn);
+  }, []);
+  const mine = own?.find((c) => c.id === calc);
+  const C = BUILT_IN[calc as CalcId] ?? VolumeCalc;
+
+  const save = (next: CustomCalc[]) => {
+    setOwn(next);
+    void saveCustomCalcs(next);
+  };
+  const add = () => {
+    if (!own) return;
+    const blank = own.find(isBlankCalc) ?? { id: newId(), name: '', unit: '', lines: [emptyLine()] };
+    if (!own.includes(blank)) setOwn([...own, blank]);
+    setCalc(blank.id);
+  };
+
   return (
     <>
-      <Header title={t('nav_tools')} />
+      <Header title={t('nav_tools')} onBack={back} backLabel />
       <main className="space-y-4 p-4">
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <div className="flex flex-wrap gap-2">
           {CALCS.map((c) => (
             <Chip key={c} active={calc === c} onClick={() => setCalc(c)}>
               {t(`calc_${c}` as StrKey)}
             </Chip>
           ))}
+          {own?.map((c) => (
+            <Chip key={c.id} active={calc === c.id} onClick={() => setCalc(c.id)}>
+              {c.name.trim() || t('cc_untitled')}
+            </Chip>
+          ))}
         </div>
+        <Button variant="primary" icon="plus" block onClick={add} data-testid="cc-add">
+          {t('cc_add')}
+        </Button>
         <Card>
-          <C key={calc} />
+          {mine && own ? (
+            <CustomCalcForm
+              key={mine.id}
+              calc={mine}
+              onChange={(c) => save(own.map((x) => (x.id === c.id ? c : x)))}
+              onDelete={() => {
+                save(own.filter((x) => x.id !== mine.id));
+                setCalc('volume');
+              }}
+            />
+          ) : (
+            <C key={calc} />
+          )}
         </Card>
-        <p className="text-xs text-slate-600 dark:text-slate-400">{t('estimate_note')}</p>
+        {!mine && <p className="text-xs text-slate-600 dark:text-slate-400">{t('estimate_note')}</p>}
       </main>
     </>
   );

@@ -3,10 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { db } from '../data/db';
 import { addPhoto, createJob, deleteJob, deletePhoto, findReportByHash, getSettings, recentCustomTypes, saveReport, updateJob, verifyJob } from '../data/repo';
 import { sha256 } from '../core/hash';
+import { emptyLine, getCustomCalcs, saveCustomCalcs } from '../data/custom-calcs';
 
 const bytes = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
 
 describe('repository', () => {
+  it('keeps custom calculators and skips blank ones', async () => {
+    const pool = { id: 'a', name: 'Pool cleaning', unit: '$', lines: [{ label: 'Chlorine', qty: '3', each: '12' }] };
+    await saveCustomCalcs([pool, { id: 'b', name: ' ', unit: '', lines: [emptyLine()] }]);
+    expect(await getCustomCalcs()).toEqual([pool]);
+  });
+
   it('runs the core proof workflow end to end', async () => {
     const job = await createJob('dump_truck');
     expect(job.ticketNo).toMatch(/^DP-\d{6}-0001$/);

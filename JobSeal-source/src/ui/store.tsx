@@ -22,6 +22,8 @@ interface Ctx {
   t: (k: StrKey) => string;
   update: (p: Partial<Settings>) => Promise<void>;
   route: Route;
+  /** The screen under Calculators, kept open so Back returns to it exactly as it was. */
+  under: Route | null;
   tab: TabName;
   go: (r: Route) => void;
   back: () => void;
@@ -39,6 +41,9 @@ interface PlanState {
   license: string | null;
 }
 
+const TAB_NAMES: string[] = ['home', 'jobs', 'reports', 'tools', 'customers'] satisfies TabName[];
+const activeTab = (stack: Route[]) => ([...stack].reverse().find((r) => TAB_NAMES.includes(r.name))?.name ?? 'home') as TabName;
+
 const AppCtx = createContext<Ctx | null>(null);
 const planPro = (p: PlanState) => isProActive(p.ent) || isProActive(p.storeEnt);
 
@@ -46,7 +51,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [ready, setReady] = useState(false);
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
-  const [tab, setTab] = useState<TabName>('home');
   const [toastMsg, setToast] = useState<Ctx['toastMsg']>(null);
   const [planState, setPlan] = useState<PlanState>({ ent: null, storeEnt: null, license: null });
   const langRef = useRef(settings.lang);
@@ -87,8 +91,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const go = useCallback((r: Route) => setStack((s) => [...s, r]), []);
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
   const switchTab = useCallback((t: TabName) => {
-    setTab(t);
-    setStack([{ name: t }]);
+    setStack((s) => {
+      if (t !== 'tools') return [{ name: t }];
+      return s[s.length - 1].name === 'tools' ? s : [...s, { name: 'tools' }];
+    });
   }, []);
 
   useEffect(() => {
@@ -96,7 +102,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setStack((s) => {
         if (s.length > 1) return s.slice(0, -1);
         if (s[0].name !== 'home') {
-          setTab('home');
           return [{ name: 'home' }];
         }
         CapApp.exitApp();
@@ -167,7 +172,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       t: (k) => translate(settings.lang, k),
       update,
       route: stack[stack.length - 1],
-      tab,
+      under: stack[stack.length - 1].name === 'tools' ? stack[stack.length - 2] ?? null : null,
+      tab: activeTab(stack),
       go,
       back,
       switchTab,
@@ -180,7 +186,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       refreshPlan,
     }),
-    [settings, ready, stack, tab, go, back, switchTab, toast, toastMsg, update, planState, refreshPlan],
+    [settings, ready, stack, go, back, switchTab, toast, toastMsg, update, planState, refreshPlan],
   );
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

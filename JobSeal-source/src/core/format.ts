@@ -29,9 +29,9 @@ export function fmtGps(g: GpsFix | null): string {
   return `${g.lat.toFixed(6)}, ${g.lng.toFixed(6)} (±${Math.round(g.accuracyM)} m)`;
 }
 
-export function fmtNum(n: number, lang: Lang, dp = 2): string {
+export function fmtNum(n: number, lang: Lang, dp = 2, minDp = 0): string {
   if (!Number.isFinite(n)) return '—';
-  return n.toLocaleString(LOCALE[lang], { maximumFractionDigits: dp, minimumFractionDigits: 0 });
+  return n.toLocaleString(LOCALE[lang], { maximumFractionDigits: dp, minimumFractionDigits: minDp });
 }
 
 export function fmtBytes(n: number): string {

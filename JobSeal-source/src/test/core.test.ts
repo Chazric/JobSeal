@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { sha256Js } from '../core/sha256';
 import { sha256, newId } from '../core/hash';
 import { makeEvent, verifyChain, GENESIS } from '../core/audit';
+import { calcTotal, fmtWithUnit } from '../data/custom-calcs';
 import { circleVolumeM3, coverageM2, dumpsterFill, loadsNeeded, rectVolumeM3, volumeFromWeightM3, weightTonnes } from '../core/calc';
 import { ftToM, inToM, m3ToYd3, parseNum, round, tonnesToShortTons, yd3ToM3 } from '../core/units';
 import { ticketNumber } from '../core/format';
@@ -57,6 +58,24 @@ describe('units', () => {
     expect(parseNum('')).toBeNaN();
     expect(parseNum('abc')).toBeNaN();
     expect(parseNum('1.2.3')).toBeNaN();
+  });
+});
+
+describe('custom calculators', () => {
+  const calc = (...lines: [string, string][]) => ({ id: '1', name: 'Pool', unit: '$', lines: lines.map(([qty, each]) => ({ label: '', qty, each })) });
+  it('adds amount × each, treating a blank each as 1', () => {
+    expect(calcTotal(calc(['3', '12.50'], ['40', ''], ['', '']))).toBe(77.5);
+    expect(calcTotal(calc(['0.1', '3'], ['0.2', '3']))).toBe(0.9);
+  });
+  it('writes money the usual way', () => {
+    expect(fmtWithUnit(37.5, '$', 'en')).toBe('$37.50');
+    expect(fmtWithUnit(37.5, '$', 'fr')).toBe('37,50 $');
+    expect(fmtWithUnit(12, ' hours ', 'en')).toBe('12 hours');
+  });
+  it('gives no total rather than a wrong one', () => {
+    expect(calcTotal(calc(['', '']))).toBeNaN();
+    expect(calcTotal(calc(['3', '12'], ['abc', '5']))).toBeNaN();
+    expect(calcTotal(calc(['3', '12'], ['', '5']))).toBeNaN();
   });
 });
 
