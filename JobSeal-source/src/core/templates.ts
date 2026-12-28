@@ -1,4 +1,4 @@
-import type { Lang } from './types';
+import type { Job, Lang } from './types';
 
 type L = [en: string, fr: string, es: string];
 
@@ -116,5 +116,12 @@ export const tl = (l: L, lang: Lang) => l[IDX[lang]] || l[0];
 export function getTemplate(id: string): Template {
   return TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[TEMPLATES.length - 1];
 }
+
+export const CUSTOM_TYPE_MAX = 40;
+
+export const cleanCustomType = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, CUSTOM_TYPE_MAX).trim();
+
+export const jobTypeName = (job: Pick<Job, 'templateId' | 'customType'>, lang: Lang) =>
+  job.customType || tl(getTemplate(job.templateId).name, lang);
 
 export const QTY_UNITS = ['yd3', 'm3', 'ton', 't', 'load', 'h', 'unit', 'case', 'pallet', 'bundle', 'bd ft', 'pc', 'lb', 'kg', 'ft2', 'm2'];

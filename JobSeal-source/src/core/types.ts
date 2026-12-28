@@ -136,6 +136,8 @@ export interface Job {
   jobSealId?: string;
   ticketNo: string;
   templateId: string;
+  /** Job type typed by the user. The job then uses the general checklist. */
+  customType?: string;
   status: JobStatus;
   createdAt: number;
   updatedAt: number;

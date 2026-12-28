@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import type { Job, Lang, PhotoMeta, PhotoStage, Settings, Signature, VideoMeta } from '../core/types';
 import { translate, type StrKey } from '../core/i18n';
-import { getTemplate, tl } from '../core/templates';
+import { getTemplate, jobTypeName, tl } from '../core/templates';
 import { fmtBytes, fmtDateTime, fmtGps, fmtTzOffset } from '../core/format';
 import { NON_CLAIM_NOTICE } from '../core/manifest';
 
@@ -108,7 +108,7 @@ export function buildReportPdf(input: ReportInput): ArrayBuffer {
   const rows: [string, string][] = [
     ['JobSeal ID', job.jobSealId || job.ticketNo],
     [t('ticket'), job.ticketNo],
-    [t('job_type'), tl(tpl.name, lang)],
+    [t('job_type'), jobTypeName(job, lang)],
     [t('customer'), job.customerName],
     [t('customer_ref'), job.customerRef],
     [t('site_address'), job.siteAddress],

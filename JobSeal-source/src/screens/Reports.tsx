@@ -132,6 +132,7 @@ export function Reports() {
         r.fileName,
         job?.jobSealId,
         job?.customerName,
+        job?.customType,
         job?.siteAddress,
         r.sendInfo?.recipientName,
         r.sendInfo?.recipientCompany,

@@ -19,4 +19,9 @@ describe('email subject and attachment name', () => {
       fileName: 'Job Video - DP-261227-0002 - Dec 27, 2026 - 163256.mp4',
     });
   });
+
+  it('uses the category the user typed', () => {
+    const own = { ...job, templateId: 'general', customType: 'Pool cleaning' };
+    expect(shareTitle(own, 'share_video', { lang: 'fr', tag: '1', ext: 'mp4' }).subject).toContain(' - Pool cleaning - ABC / Supply - ');
+  });
 });

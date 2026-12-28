@@ -1,5 +1,5 @@
 import { translate } from './i18n';
-import { getTemplate, tl } from './templates';
+import { jobTypeName } from './templates';
 import type { Job, Lang } from './types';
 
 export interface ShareTitle {
@@ -18,7 +18,7 @@ export function shareTitle(
   o: { lang: Lang; tag: string; ext: string },
 ): ShareTitle {
   const heading = translate(o.lang, what);
-  const work = job.templateId === 'general' ? '' : tl(getTemplate(job.templateId).name, o.lang);
+  const work = job.templateId === 'general' && !job.customType ? '' : jobTypeName(job, o.lang);
   const customer = (job.customerName || job.sendInfo?.recipientName || '').trim().slice(0, 60);
   const day = new Date(job.createdAt).toLocaleDateString(LOCALE[o.lang], { year: 'numeric', month: 'short', day: 'numeric' });
   const main = [heading, job.ticketNo, work, customer, day].filter(Boolean).join(' - ');

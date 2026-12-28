@@ -38,9 +38,9 @@ export function Home() {
     }
   };
 
-  const startTemplate = async (templateId: string) => {
+  const startTemplate = async (templateId: string, customType?: string) => {
     setPick(false);
-    const job = await createJob(templateId);
+    const job = await createJob(templateId, { customType });
     go({ name: 'job', jobId: job.id });
   };
 

@@ -91,9 +91,10 @@ interface FieldProps {
   placeholder?: string;
   inputMode?: 'text' | 'decimal' | 'tel' | 'email' | 'numeric';
   suffix?: string;
+  maxLength?: number;
 }
 
-export function Field({ label, value, onChange, onBlur, type = 'text', placeholder, inputMode, suffix }: FieldProps) {
+export function Field({ label, value, onChange, onBlur, type = 'text', placeholder, inputMode, suffix, maxLength }: FieldProps) {
   return (
     <label className="block">
       <span className="mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300">{label}</span>
@@ -104,6 +105,7 @@ export function Field({ label, value, onChange, onBlur, type = 'text', placehold
           type={type}
           placeholder={placeholder}
           inputMode={inputMode}
+          maxLength={maxLength}
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
         />

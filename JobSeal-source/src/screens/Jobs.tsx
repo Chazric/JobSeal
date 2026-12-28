@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
 import type { Job, JobStatus } from '../core/types';
-import { getTemplate, tl } from '../core/templates';
+import { jobTypeName } from '../core/templates';
 import { fmtDateTime } from '../core/format';
 import { Card, Chip, Empty, Header, StatusBadge } from '../ui/kit';
 import { useApp } from '../ui/store';
@@ -16,7 +16,7 @@ export function JobRow({ job }: { job: Job }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-mono text-sm font-bold text-brand dark:text-brand-light">{job.ticketNo}</p>
-          <p className="break-words text-lg font-semibold text-navy-900 dark:text-white">{job.customerName || tl(getTemplate(job.templateId).name, lang)}</p>
+          <p className="break-words text-lg font-semibold text-navy-900 dark:text-white">{job.customerName || jobTypeName(job, lang)}</p>
           {job.siteAddress && <p className="break-words text-sm text-slate-600 dark:text-slate-400">{job.siteAddress}</p>}
           <p className="text-xs text-slate-600 dark:text-slate-400">
             {fmtDateTime(job.updatedAt, lang)} · {count ?? 0} {t('photos').toLowerCase()}
@@ -40,7 +40,7 @@ export function Jobs() {
     return (jobs ?? []).filter(
       (j) =>
         (f === 'all' || j.status === f) &&
-        (!s || [j.ticketNo, j.customerName, j.siteAddress, j.customerRef, j.material].some((x) => x.toLowerCase().includes(s))),
+        (!s || [j.ticketNo, j.customerName, j.siteAddress, j.customerRef, j.material, j.customType ?? ''].some((x) => x.toLowerCase().includes(s))),
     );
   }, [jobs, q, f]);
 

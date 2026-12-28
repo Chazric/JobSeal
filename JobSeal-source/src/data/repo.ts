@@ -2,7 +2,7 @@ import { db } from './db';
 import { GENESIS, makeEvent, verifyChain } from '../core/audit';
 import { newId, sha256 } from '../core/hash';
 import { ticketNumber } from '../core/format';
-import { getTemplate } from '../core/templates';
+import { cleanCustomType, getTemplate } from '../core/templates';
 import { signReportManifest, verifyReportManifest } from '../core/manifest';
 import { enqueueSync } from './sync';
 import {
@@ -77,19 +77,21 @@ export function makeJobSealId(counter: number, at = new Date()): string {
 
 export async function createJob(
   templateId: string,
-  init?: { gps?: GpsFix | null; gpsStatus?: GpsStatus; wizardStep?: number },
+  init?: { gps?: GpsFix | null; gpsStatus?: GpsStatus; wizardStep?: number; customType?: string },
 ): Promise<Job> {
   const s = await getSettings();
   const counter = s.ticketCounter + 1;
   await saveSettings({ ticketCounter: counter });
   const now = Date.now();
   const tpl = getTemplate(templateId);
+  const customType = cleanCustomType(init?.customType ?? '') || undefined;
   const jobSealId = makeJobSealId(counter, new Date(now));
   const job: Job = {
     id: newId(),
     jobSealId,
     ticketNo: ticketNumber(s.ticketPrefix, counter, new Date(now)),
     templateId: tpl.id,
+    customType,
     status: 'draft',
     createdAt: now,
     updatedAt: now,
@@ -110,8 +112,18 @@ export async function createJob(
   };
   await db.jobs.add(job);
   const gpsNote = job.gps ? `${job.gps.lat.toFixed(6)},${job.gps.lng.toFixed(6)}` : job.gpsStatus;
-  await logEvent(job.id, 'job_created', `${job.jobSealId} ${job.ticketNo} ${tpl.id} gps=${gpsNote}`);
+  await logEvent(job.id, 'job_created', `${job.jobSealId} ${job.ticketNo} ${tpl.id}${customType ? ` "${customType}"` : ''} gps=${gpsNote}`);
   return job;
+}
+
+/** Job types the user has typed before, most recently used first. */
+export async function recentCustomTypes(limit = 6): Promise<string[]> {
+  const found = new Map<string, string>();
+  await db.jobs.orderBy('updatedAt').reverse().until(() => found.size >= limit).each((j) => {
+    const key = j.customType?.toLowerCase();
+    if (key && !found.has(key)) found.set(key, j.customType!);
+  });
+  return [...found.values()];
 }
 
 export async function getUnfinishedRecordDraft(): Promise<Job | undefined> {

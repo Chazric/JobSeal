@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { db } from '../data/db';
-import { addPhoto, createJob, deleteJob, deletePhoto, findReportByHash, getSettings, saveReport, updateJob, verifyJob } from '../data/repo';
+import { addPhoto, createJob, deleteJob, deletePhoto, findReportByHash, getSettings, recentCustomTypes, saveReport, updateJob, verifyJob } from '../data/repo';
 import { sha256 } from '../core/hash';
 
 const bytes = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
@@ -53,5 +53,14 @@ describe('repository', () => {
     expect(await db.photoData.count()).toBe(0);
     expect(await db.audit.count()).toBe(0);
     expect(await db.reportData.count()).toBe(0);
+  });
+
+  it('keeps a typed category and offers it again once', async () => {
+    const job = await createJob('general', { customType: '  Pool   cleaning ' });
+    expect((await db.jobs.get(job.id))!.customType).toBe('Pool cleaning');
+    await createJob('general', { customType: 'pool cleaning' });
+    await createJob('general', { customType: '   ' });
+    expect((await recentCustomTypes()).map((x) => x.toLowerCase())).toEqual(['pool cleaning']);
+    expect((await verifyJob(job.id)).ok).toBe(true);
   });
 });

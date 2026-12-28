@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
 import type { Job, PhotoMeta, PhotoStage } from '../core/types';
-import { getTemplate, QTY_UNITS, tl } from '../core/templates';
+import { cleanCustomType, CUSTOM_TYPE_MAX, getTemplate, jobTypeName, QTY_UNITS, tl } from '../core/templates';
 import { fmtBytes, fmtDateTime, fmtGps, fmtTzOffset, shortHash } from '../core/format';
 import { sha256 } from '../core/hash';
 import type { StrKey } from '../core/i18n';
@@ -68,6 +68,11 @@ export function JobDetail({ jobId }: { jobId: string }) {
 
   const saveField = (k: keyof Job) => () => {
     if (form[k] !== job[k]) updateJob(job.id, { [k]: form[k] } as Partial<Job>, 'details_updated', String(k));
+  };
+  const saveCustomType = () => {
+    const customType = cleanCustomType(form.customType ?? '') || job.customType;
+    setForm({ ...form, customType });
+    if (customType !== job.customType) updateJob(job.id, { customType }, 'details_updated', `customType ${customType}`);
   };
   const set = (k: keyof Job) => (v: string) => setForm({ ...form, [k]: v });
 
@@ -205,7 +210,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
 
   return (
     <>
-      <Header title={job.ticketNo} subtitle={tl(tpl.name, lang)} onBack={back} />
+      <Header title={job.ticketNo} subtitle={jobTypeName(job, lang)} onBack={back} />
       <input ref={fileInput} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { onFiles(e.target.files, 'import'); e.target.value = ''; }} />
       <input ref={camInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { onFiles(e.target.files, 'camera'); e.target.value = ''; }} />
       <input ref={videoCamInput} type="file" accept="video/*" capture="environment" className="hidden" onChange={(e) => { void onVideo(e.target.files?.[0], 'camera'); e.target.value = ''; }} />
@@ -279,6 +284,9 @@ export function JobDetail({ jobId }: { jobId: string }) {
           <Card className="space-y-3">
             {customers && customers.length > 0 && (
               <Select label={t('pick_customer')} value={job.customerId ?? ''} onChange={pickCustomer} options={[{ value: '', label: '—' }, ...customers.map((c) => ({ value: c.id, label: c.name }))]} />
+            )}
+            {job.customType && (
+              <Field label={t('job_type')} value={form.customType ?? ''} onChange={set('customType')} onBlur={saveCustomType} maxLength={CUSTOM_TYPE_MAX} />
             )}
             <Field label={t('customer')} value={form.customerName} onChange={set('customerName')} onBlur={saveField('customerName')} />
             {form.customerName.trim() && !job.customerId && (
