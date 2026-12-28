@@ -6,6 +6,7 @@ import { getGps } from '../data/media';
 import { processSyncQueue, SYNC_ENABLED } from '../data/sync';
 import { Button, Card, Empty, Header, Icon, Section } from '../ui/kit';
 import { useApp } from '../ui/store';
+import { TradeButton } from '../ui/TradeButton';
 import { JobRow } from './Jobs';
 import { TemplateSheet } from './TemplateSheet';
 
@@ -97,6 +98,8 @@ export function Home() {
           {starting ? 'STARTING DRAFT...' : 'RECORD JOB'}
         </Button>
 
+        <TradeButton onClick={() => setPick(true)} />
+
         {/* DRAFT RECOVERY BANNER */}
         {unfinishedDraft && (
           <Card onClick={() => go({ name: 'record', jobId: unfinishedDraft.id })} className="border-brand/60 bg-sky-50 dark:bg-sky-950/40">
@@ -130,7 +133,7 @@ export function Home() {
         )}
 
         {/* DASHBOARD QUICK METRICS */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-3 gap-3">
           <Card onClick={() => switchTab('jobs')}>
             <p className="text-xs font-semibold text-slate-500">Active Jobs</p>
             <p className="text-2xl font-bold text-navy-900 dark:text-white">{activeCount}</p>
@@ -142,10 +145,6 @@ export function Home() {
           <Card onClick={() => switchTab('reports')}>
             <p className="text-xs font-semibold text-slate-500">PDF Reports</p>
             <p className="text-2xl font-bold text-brand dark:text-brand-light">{reportCount}</p>
-          </Card>
-          <Card onClick={() => setPick(true)}>
-            <p className="text-xs font-semibold text-slate-500">Templates</p>
-            <p className="text-sm font-bold text-navy-900 dark:text-white">Pick Trade →</p>
           </Card>
         </div>
 
