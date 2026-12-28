@@ -4,7 +4,7 @@ import { Icon } from './kit';
 import { useApp } from './store';
 
 /** Trades in the order they appear in public/trades.mp4, one every CLIP_SECONDS. */
-const CLIPS = ['dump_truck', 'aggregate', 'equipment', 'construction', 'landscaping', 'cleaning'];
+const CLIPS = ['dump_truck', 'rolloff', 'aggregate', 'equipment', 'construction', 'solar_electrical', 'landscaping', 'cleaning', 'produce'];
 const CLIP_SECONDS = 2.5;
 
 export function TradeButton({ onClick }: { onClick: () => void }) {

@@ -83,6 +83,17 @@ export const TEMPLATES: Template[] = [
       SITE_AFTER],
   },
   {
+    id: 'produce', name: ['Produce delivery', 'Livraison de fruits et légumes', 'Entrega de frutas y verduras'], quantity: true, defaultUnit: 'case',
+    checklist: [
+      C('order_matches', 'Items and count match the order', 'Articles et quantités conformes à la commande', 'Artículos y cantidad coinciden con el pedido'),
+      C('produce_condition', 'Produce condition photographed at delivery', 'État des produits photographié à la livraison', 'Estado de los productos fotografiado en la entrega'),
+      C('temperature_checked', 'Temperature checked and written in notes', 'Température vérifiée et inscrite dans les notes', 'Temperatura revisada y anotada en las notas'),
+      C('rejected_noted', 'Damaged or rejected items noted', 'Articles endommagés ou refusés notés', 'Artículos dañados o rechazados anotados'),
+      C('delivery_ticket', 'Invoice or delivery ticket photographed', 'Facture ou bon de livraison photographié', 'Factura o nota de entrega fotografiada'),
+      C('storage_placed', 'Placed where the customer asked', 'Déposé à l’endroit demandé par le client', 'Colocado donde pidió el cliente'),
+      CUSTOMER_ON_SITE],
+  },
+  {
     id: 'general', name: ['General job', 'Travail général', 'Trabajo general'], quantity: true, defaultUnit: 'unit',
     checklist: [SITE_BEFORE, EXISTING_DAMAGE, C('work_done', 'Work completed', 'Travail terminé', 'Trabajo completado'), SITE_AFTER, CUSTOMER_ON_SITE],
   },
@@ -96,4 +107,4 @@ export function getTemplate(id: string): Template {
   return TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[TEMPLATES.length - 1];
 }
 
-export const QTY_UNITS = ['yd3', 'm3', 'ton', 't', 'load', 'h', 'unit', 'ft2', 'm2'];
+export const QTY_UNITS = ['yd3', 'm3', 'ton', 't', 'load', 'h', 'unit', 'case', 'pallet', 'lb', 'kg', 'ft2', 'm2'];
